@@ -4,6 +4,16 @@ Todos los cambios importantes de este proyecto se documentarán en este archivo.
 
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones siguen [Semantic Versioning](https://semver.org/lang/es/).
 
+## [Sin publicar]
+
+### Añadido
+
+- Registro de la compra y venta de vehículos en el historial de gastos. Ambas operaciones quedan fuera de los gastos de uso y se incluyen en el coste neto de propiedad.
+
+### Mejorado
+
+- Historial de gastos con la categoría y el importe destacados. La descripción se muestra debajo de la categoría cuando está disponible.
+
 ## [v1.1.0] — 2026-10-25
 
 ### Añadido

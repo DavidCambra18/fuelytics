@@ -70,8 +70,14 @@ public class HistoryService {
         var rows = data.stream().map(entry -> expenseService.mapToDTO(entry, links.get(entry.getId()))).toList();
         var totals = expenses.totals(id, LocalDate.of(year, 1, 1), LocalDate.of(year + 1, 1, 1));
         BigDecimal cost = totals.getTotalCost() == null ? BigDecimal.ZERO : totals.getTotalCost();
-        long months = totals.getStartDate() == null ? 0 : ChronoUnit.MONTHS.between(totals.getStartDate().withDayOfMonth(1), totals.getEndDate().withDayOfMonth(1)) + 1;
+        long months = totals.getFirstOperatingDate() == null ? 0 : ChronoUnit.MONTHS.between(
+                totals.getFirstOperatingDate().withDayOfMonth(1), totals.getLastOperatingDate().withDayOfMonth(1)) + 1;
+        Map<String, BigDecimal> summary = new HashMap<>(Map.of("totalCost", cost, "monthSpan", BigDecimal.valueOf(months),
+                "yearlyCost", totals.getYearlyCost() == null ? BigDecimal.ZERO : totals.getYearlyCost()));
+        if (totals.getOwnershipCost() != null) {
+            summary.put("netOwnershipCost", cost.add(totals.getOwnershipCost()).add(fuelings.totalCost(id)));
+        }
         return new HistoryPage<>(rows, data.getNumber() + 1, size, data.getTotalElements(), Math.max(1, data.getTotalPages()), totals.getStartDate(), totals.getEndDate(),
-                Map.of("totalCost", cost, "monthSpan", BigDecimal.valueOf(months), "yearlyCost", totals.getYearlyCost() == null ? BigDecimal.ZERO : totals.getYearlyCost()));
+                summary);
     }
 }

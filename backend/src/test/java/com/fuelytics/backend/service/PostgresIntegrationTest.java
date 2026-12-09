@@ -151,6 +151,33 @@ class PostgresIntegrationTest {
         assertEquals(403,assertThrows(ResponseStatusException.class,()->history.fuelings(vehicle.getId(),"visitor@example.com",1,15)).getStatusCode().value());
         assertEquals(403,assertThrows(ResponseStatusException.class,()->history.expenses(vehicle.getId(),"visitor@example.com",1,15,2026)).getStatusCode().value());
     }
+    @Test void vehicleTransactionsStayInHistoryWithoutChangingOperatingTotals() {
+        User user = owner();
+        Vehicle vehicle = vehicle(user);
+        var service = bean(ExpenseService.class);
+        var amounts = Map.of(ExpenseType.vehicle_purchase, "8000", ExpenseType.insurance, "85",
+                ExpenseType.vehicle_sale, "6500");
+        var dates = Map.of(ExpenseType.vehicle_purchase, LocalDate.of(2025, 12, 1),
+                ExpenseType.insurance, LocalDate.of(2026, 1, 1), ExpenseType.vehicle_sale, LocalDate.of(2026, 3, 1));
+        for (var entry : amounts.entrySet()) {
+            var expense = new ExpenseDTO();
+            expense.setVehicleId(vehicle.getId());
+            expense.setType(entry.getKey());
+            expense.setDate(dates.get(entry.getKey()));
+            expense.setCost(new BigDecimal(entry.getValue()));
+            service.createExpense(expense, user.getEmail());
+        }
+
+        var history = bean(HistoryService.class).expenses(vehicle.getId(), user.getEmail(), 1, 15, 2026);
+        assertEquals(3, history.totalElements());
+        assertEquals(dates.get(ExpenseType.vehicle_purchase), history.startDate());
+        assertEquals(dates.get(ExpenseType.vehicle_sale), history.endDate());
+        assertEquals(0, new BigDecimal("85").compareTo(history.summary().get("totalCost")));
+        assertEquals(0, new BigDecimal("85").compareTo(history.summary().get("yearlyCost")));
+        assertEquals(BigDecimal.ONE, history.summary().get("monthSpan"));
+        assertEquals(0, new BigDecimal("1585").compareTo(history.summary().get("netOwnershipCost")));
+    }
+
     @Test void confirmedFuelingCreateEditDeleteUpdatesTheVehicleOdometerSnapshot() {
         User user=owner();Vehicle vehicle=vehicle(user);var service=bean(FuelingService.class);
         var dto=new FuelingDTO();dto.setVehicleId(vehicle.getId());dto.setDate(LocalDate.of(2026,1,1));

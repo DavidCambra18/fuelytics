@@ -78,7 +78,9 @@ CREATE TYPE expense_type AS ENUM (
   'financing',
   'spare_parts',
   'parking',
-  'matriculation'
+  'matriculation',
+  'vehicle_purchase',
+  'vehicle_sale'
 );
 
 CREATE TYPE tire_axle_enum AS ENUM (

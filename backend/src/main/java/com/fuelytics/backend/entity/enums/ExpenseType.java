@@ -16,5 +16,11 @@ public enum ExpenseType {
     financing,
     spare_parts,
     parking,
-    matriculation
+    matriculation,
+    vehicle_purchase,
+    vehicle_sale;
+
+    public boolean isOwnershipTransaction() {
+        return this == vehicle_purchase || this == vehicle_sale;
+    }
 }

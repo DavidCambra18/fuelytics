@@ -14,6 +14,9 @@ public interface FuelingRepository extends JpaRepository<FuelEntry, Integer> {
 
         boolean existsByVehicleId(Integer vehicleId);
     
+        @Query("SELECT COALESCE(SUM(f.priceTotal), 0) FROM FuelEntry f WHERE f.vehicle.id = :vehicleId")
+        java.math.BigDecimal totalCost(@Param("vehicleId") Integer vehicleId);
+
         @Query("SELECT f FROM FuelEntry f WHERE f.vehicle.id = :vehicleId ORDER BY f.date DESC")
         List<FuelEntry> findByVehicleIdOrderByDateDesc(@Param("vehicleId") Integer vehicleId);
 

@@ -263,7 +263,7 @@ export default function PublicVehicle() {
                                 <p className="text-xs text-muted-foreground mt-1">{expense.date}</p>
                               </div>
                               <div className="text-right">
-                                <p className="text-sm font-semibold text-foreground">{expense.cost} €</p>
+                                <p className="text-sm font-semibold text-foreground">{expense.type === "vehicle_sale" ? "+" : ""}{expense.cost} €</p>
                               </div>
                             </article>
                           ))

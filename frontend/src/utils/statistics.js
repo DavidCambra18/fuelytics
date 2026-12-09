@@ -59,7 +59,10 @@ export function spendingBreakdown(fuelings, expenses, range = {}) {
     if (Number.isFinite(cents) && cents > 0) totals.set(key, (totals.get(key) || 0) + cents);
   };
   for (const fueling of fuelings) if (isWithinDates(fueling.date, range.from, range.to)) add("fuel", fueling.priceTotal);
-  for (const expense of expenses) if (isWithinDates(expense.date, range.from, range.to)) add(expense.type || "other", expense.cost);
+  for (const expense of expenses) {
+    if (expense.type === "vehicle_purchase" || expense.type === "vehicle_sale") continue;
+    if (isWithinDates(expense.date, range.from, range.to)) add(expense.type || "other", expense.cost);
+  }
   const totalCents = [...totals.values()].reduce((sum, value) => sum + value, 0);
   const categories = [...totals].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .map(([key, cents]) => ({ key, amount: cents / 100, percentage: cents / totalCents * 100 }));

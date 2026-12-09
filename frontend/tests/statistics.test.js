@@ -80,3 +80,13 @@ test("sin datos no se fabrican consumos, porcentajes ni categorías", () => {
   assert.deepEqual(buildStatisticsSeries([], vehicle), { consumption: [], costPer100Km: [], fuelPrice: [], distance: [] });
   assert.ok(monthlyConsumption([], vehicle, "2026").every((month) => month.value === null));
 });
+
+test("vehicle purchases and sales are excluded from spending for the month", () => {
+  const expenses = [
+    { type: "repair", date: "2026-03-02", cost: 85 },
+    { type: "vehicle_purchase", date: "2026-03-01", cost: 8000 },
+    { type: "vehicle_sale", date: "2026-03-31", cost: 6500 },
+  ];
+
+  assert.equal(spendingBreakdown([], expenses, { from: "2026-03-01", to: "2026-03-31" }).total, 85);
+});

@@ -40,6 +40,8 @@ const EXPENSE_TYPE_OPTIONS = [
   { value: "spare_parts", label: "Repuestos" },
   { value: "parking", label: "Parking" },
   { value: "matriculation", label: "Matriculación" },
+  { value: "vehicle_purchase", label: "Compra del vehículo" },
+  { value: "vehicle_sale", label: "Venta del vehículo" },
 ];
 
 function formatExpenseType(type) {
@@ -327,33 +329,37 @@ export default function Expenses() {
         )) : (
           <>
             <dl className="fl-expense-summary" aria-label="Resumen de gastos">
-              <div><dt>Gasto total</dt><dd>{formatMoney(totalCost)} <span>€</span></dd></div>
+              <div><dt>Gastos de uso totales</dt><dd>{formatMoney(totalCost)} <span>€</span></dd></div>
               <div><dt>Gasto mensual promedio</dt><dd>{formatMoney(monthlyAverageCost)} <span>€</span></dd></div>
               <div><dt>Gasto anual</dt><dd>{formatMoney(yearlyCost)} <span>€</span></dd></div>
             </dl>
+            {history.summary.netOwnershipCost != null && (
+              <p className="mb-6 text-sm">Coste neto de propiedad <strong>{formatMoney(Number(history.summary.netOwnershipCost))} €</strong></p>
+            )}
             <div className="fl-ledger-heading">
               <h3 className="fl-section-title">Historial</h3>
               <p className="fl-ledger-count">{totalItems} {totalItems === 1 ? "registro" : "registros"}</p>
             </div>
             <table className="fl-ledger">
               <caption className="sr-only">Historial de gastos de {selectedVehicle.brand} {selectedVehicle.model}</caption>
-              <thead><tr><th scope="col">Fecha</th><th scope="col">Categoría</th><th scope="col">Descripción</th><th scope="col">Importe</th><th scope="col"><span className="sr-only">Acciones</span></th></tr></thead>
+              <thead><tr><th scope="col">Fecha</th><th scope="col">Concepto</th><th scope="col">Importe</th><th scope="col"><span className="sr-only">Acciones</span></th></tr></thead>
               <tbody>
                 {currentExpenses.map((expense) => {
                   const cost = Number(expense.cost) || 0;
+                  const description = expense.description?.trim();
                   return (
                     <tr key={expense.id}>
                       <td className="fl-ledger-date"><time dateTime={expense.date}>{formatDateEs(expense.date)}</time></td>
-                      <td className="fl-ledger-category">{formatExpenseType(expense.type)}</td>
-                      <td className="fl-ledger-description">
-                        {expense.description || "Sin descripción"}
+                      <td className="fl-ledger-concept">
+                        <span className="fl-ledger-category">{formatExpenseType(expense.type)}</span>
+                        {description && <span className="fl-ledger-description">{description}</span>}
                         {expense.type === "tire_change" && expense.tireSetId && (() => {
                           const tire = availableTires.find(t => t.id === expense.tireSetId);
                           if (!tire) return null;
                           return <span className="fl-tire-note">{tire.brand} {tire.model} - {tire.size} ({tire.axle === 'FRONT' ? 'Delantero' : 'Trasero'})</span>;
                         })()}
                       </td>
-                      <td className="fl-ledger-amount">{formatMoney(cost)} €</td>
+                      <td className="fl-ledger-amount">{expense.type === "vehicle_sale" ? "+" : ""}{formatMoney(cost)} €</td>
                       <td>
                         <div className="fl-ledger-actions">
                           <Button type="button" variant="outline" className="border-[var(--border-subtle)] bg-white/[0.025] px-3 hover:bg-white/[0.06] focus-visible:transition-none" disabled={submitting || !!deletingId} onClick={() => openEditForm(expense)} aria-label={`Editar gasto del ${formatDateEs(expense.date)}`}>
@@ -425,7 +431,7 @@ export default function Expenses() {
             <Field id="expense-description" label="Descripción">
               <Input type="text" {...fieldProps("description")} name="description" value={formData.description} onChange={handleInputChange} placeholder="Ej: Revisión anual, Pastillas de freno, etc." />
             </Field>
-            <Field id="expense-cost" label="Coste (€)">
+            <Field id="expense-cost" label={formData.type === "vehicle_sale" ? "Importe recibido (€)" : "Coste (€)"}>
               <Input type="number" step="0.01" {...fieldProps("cost")} name="cost" value={formData.cost} onChange={handleInputChange} required placeholder="0.00" className="fl-field-amount tabular-nums" />
             </Field>
             {formData.type === "maintenance" ? <div className="space-y-3">

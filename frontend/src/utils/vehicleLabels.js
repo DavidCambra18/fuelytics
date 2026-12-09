@@ -135,6 +135,8 @@ export const TIRE_AXLE_OPTIONS = [
 ];
 
 const EXPENSE_TYPE_LABELS = {
+  vehicle_purchase: "Compra del vehículo",
+  vehicle_sale: "Venta del vehículo",
   maintenance: "Mantenimiento",
   repair: "Reparación",
   insurance: "Seguro",

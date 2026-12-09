@@ -30,6 +30,7 @@ import com.fuelytics.backend.entity.Expense;
 import com.fuelytics.backend.entity.FuelEntry;
 import com.fuelytics.backend.entity.User;
 import com.fuelytics.backend.entity.Vehicle;
+import com.fuelytics.backend.entity.enums.ExpenseType;
 import com.fuelytics.backend.repository.ExpenseRepository;
 import com.fuelytics.backend.repository.FuelingRepository;
 import com.fuelytics.backend.repository.UserRepository;
@@ -240,7 +241,7 @@ public class ExportService {
         SummaryTotals totals = calculateTotals(vehicle, List.of(), expenses);
 
         List<PdfMetric> metrics = List.of(
-                new PdfMetric("Gastos", String.valueOf(totals.expenseCount()), new Color(245, 158, 11)),
+                new PdfMetric("Gastos de uso", String.valueOf(totals.expenseCount()), new Color(245, 158, 11)),
                 new PdfMetric("Coste", formatDecimal(totals.totalExpenseCost(), 2), new Color(180, 83, 9)),
                 new PdfMetric("Media", formatDecimal(totals.averageExpenseCost(), 2), new Color(217, 119, 6)));
 
@@ -252,7 +253,8 @@ public class ExportService {
                         .map(expense -> new String[] {
                                 formatDate(expense.getDate()),
                                 truncate(translateExpenseType(expense.getType()), 18),
-                                formatDecimal(expense.getCost(), 2) + " €",
+                                (expense.getType() == ExpenseType.vehicle_sale ? "+" : "")
+                                        + formatDecimal(expense.getCost(), 2) + " €",
                                 truncate(safeText(expense.getDescription()), 60)
                         })
                         .toList());
@@ -275,7 +277,7 @@ public class ExportService {
 
         List<PdfMetric> metrics = List.of(
                 new PdfMetric("Repostajes", String.valueOf(totals.fuelingCount()), new Color(20, 184, 166)),
-                new PdfMetric("Gastos", String.valueOf(totals.expenseCount()), new Color(245, 158, 11)),
+                new PdfMetric("Gastos de uso", String.valueOf(totals.expenseCount()), new Color(245, 158, 11)),
                 new PdfMetric(distanceUnit, formatDecimal(totals.totalDistance(), 2), new Color(15, 118, 110)),
                 new PdfMetric("Coste total", formatDecimal(totals.totalFuelCost().add(totals.totalExpenseCost()), 2),
                         new Color(59, 130, 246)));
@@ -316,6 +318,7 @@ public class ExportService {
         BigDecimal totalQuantity = BigDecimal.ZERO;
         BigDecimal totalFuelCost = BigDecimal.ZERO;
         BigDecimal totalExpenseCost = BigDecimal.ZERO;
+        int operatingExpenseCount = 0;
 
         for (FuelEntry fueling : fuelings) {
             totalDistance = totalDistance.add(nullToZero(fueling.getDistance()));
@@ -326,11 +329,14 @@ public class ExportService {
         }
 
         for (Expense expense : expenses) {
-            totalExpenseCost = totalExpenseCost.add(nullToZero(expense.getCost()));
+            if (expense.getType() == null || !expense.getType().isOwnershipTransaction()) {
+                operatingExpenseCount++;
+                totalExpenseCost = totalExpenseCost.add(nullToZero(expense.getCost()));
+            }
         }
 
         ConsumptionCalculator.ConsumptionSummary consumption = consumptionCalculator.calculate(fullHistory, vehicle, startDate, endDate);
-        return new SummaryTotals(fuelings.size(), expenses.size(), totalDistance, totalQuantity, totalFuelCost,
+        return new SummaryTotals(fuelings.size(), operatingExpenseCount, totalDistance, totalQuantity, totalFuelCost,
                 totalExpenseCost, consumption.averageConsumption(), consumption.costPerUnit(),
                 consumption.averageUnitPrice());
     }
@@ -823,6 +829,8 @@ public class ExportService {
             case "financing" -> "Financiación";
             case "spare_parts" -> "Repuestos";
             case "parking" -> "Parking";
+            case "vehicle_purchase" -> "Compra del vehículo";
+            case "vehicle_sale" -> "Venta del vehículo";
             case "matriculation" -> "Matriculación";
             default -> typeObj.toString();
         };

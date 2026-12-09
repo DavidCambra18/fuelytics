@@ -15,9 +15,17 @@ public interface ExpenseRepository extends JpaRepository<Expense, Integer> {
 
     org.springframework.data.domain.Page<Expense> findByVehicleId(Integer vehicleId, org.springframework.data.domain.Pageable pageable);
 
-    @Query("SELECT SUM(e.cost) AS totalCost, MIN(e.date) AS startDate, MAX(e.date) AS endDate, "
-            + "SUM(CASE WHEN e.date >= :yearStart AND e.date < :yearEnd THEN e.cost ELSE 0 END) AS yearlyCost "
-            + "FROM Expense e WHERE e.vehicle.id = :vehicleId")
+    // Compare category names so reading existing history also works before the enum migration.
+    @Query("""
+            SELECT SUM(CASE WHEN cast(e.type as String) NOT IN ('vehicle_purchase', 'vehicle_sale') THEN e.cost END) AS totalCost,
+                MIN(CASE WHEN cast(e.type as String) NOT IN ('vehicle_purchase', 'vehicle_sale') THEN e.date END) AS firstOperatingDate,
+                MAX(CASE WHEN cast(e.type as String) NOT IN ('vehicle_purchase', 'vehicle_sale') THEN e.date END) AS lastOperatingDate,
+                MIN(e.date) AS startDate, MAX(e.date) AS endDate,
+                SUM(CASE WHEN cast(e.type as String) NOT IN ('vehicle_purchase', 'vehicle_sale')
+                    AND e.date >= :yearStart AND e.date < :yearEnd THEN e.cost ELSE 0 END) AS yearlyCost,
+                SUM(CASE WHEN cast(e.type as String) = 'vehicle_purchase' THEN e.cost WHEN cast(e.type as String) = 'vehicle_sale' THEN -e.cost END) AS ownershipCost
+            FROM Expense e WHERE e.vehicle.id = :vehicleId
+            """)
     com.fuelytics.backend.dto.ExpenseTotals totals(@Param("vehicleId") Integer vehicleId,
             @Param("yearStart") java.time.LocalDate yearStart, @Param("yearEnd") java.time.LocalDate yearEnd);
 
