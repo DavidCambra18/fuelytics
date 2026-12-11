@@ -91,7 +91,7 @@ export default function VehicleLayout() {
 
     const navigationItems = [
         { label: "Resumen", to: "" },
-        { label: "Repostajes", to: "fuelings" },
+        { label: selectedVehicle?.vehicleEnergyType === "electric" ? "Recargas" : "Repostajes", to: "fuelings" },
         { label: "Gastos", to: "expenses" },
         { label: "Recordatorios", to: "reminders" },
         { label: "Neumáticos", to: "tires" },

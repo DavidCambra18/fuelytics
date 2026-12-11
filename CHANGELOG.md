@@ -8,13 +8,21 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/
 
 ### Añadido
 
+- Campana de notificaciones para logros desbloqueados y solicitudes de amistad recibidas o aceptadas.
+- Avisos en la campana cuando un mantenimiento se acerca a su fecha o kilometraje, con acceso directo al recordatorio.
+
 - Registro de la compra y venta de vehículos en el historial de gastos. Ambas operaciones quedan fuera de los gastos de uso y se incluyen en el coste neto de propiedad.
 
 ### Mejorado
 
 - Historial de gastos con la categoría y el importe destacados. La descripción se muestra debajo de la categoría cuando está disponible.
 
-## [v1.1.0] — 2026-10-25
+### Corregido
+
+- Los vehículos eléctricos se guardan sin cilindrada y este campo se oculta en el garaje, la ficha y los formularios.
+- El historial, las estadísticas y los PDF de los vehículos eléctricos identifican las recargas y el precio por kWh.
+
+## [v1.1.0] - 2026-10-25
 
 ### Añadido
 

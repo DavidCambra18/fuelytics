@@ -123,6 +123,13 @@ export default function Fuelings() {
   const [deletingId, setDeletingId] = useState(null);
   const [exportTarget, setExportTarget] = useState(null);
   const [formData, setFormData] = useState(() => createInitialFormData(selectedVehicle));
+  const electric = selectedVehicle?.vehicleEnergyType === "electric";
+  const entryLabel = electric ? "recarga" : "repostaje";
+  const historyLabel = electric ? "Recargas" : "Repostajes";
+  const newLabel = electric ? "Nueva recarga" : "Nuevo repostaje";
+  const refuelingOptions = electric ? REFUELING_TYPE_OPTIONS.map((option) => ({
+    ...option, label: formatRefuelingType(option.value, true),
+  })) : REFUELING_TYPE_OPTIONS;
   const fuelOptions = getFuelOptionsForEnergy(selectedVehicle?.vehicleEnergyType);
   const formQuantityUnit = getQuantityUnitForFuel(formData.fuelType);
   const { page: currentPage, totalPages, totalElements: totalItems } = history;
@@ -215,7 +222,7 @@ export default function Fuelings() {
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
-        throw Object.assign(new Error(errorData.message || "Error al guardar el repostaje"), { fields: errorData.fields || {} });
+        throw Object.assign(new Error(errorData.message || `Error al guardar el registro de ${entryLabel}`), { fields: errorData.fields || {} });
       }
 
       await response.json();
@@ -227,14 +234,14 @@ export default function Fuelings() {
       closeForm();
     } catch (submitError) {
       if (!isActive()) return;
-      setFormError({ message: submitError.message || "Error guardando repostaje", fields: submitError.fields || {} });
+      setFormError({ message: submitError.message || `Error al guardar el registro de ${entryLabel}`, fields: submitError.fields || {} });
     } finally {
       setSubmitting(false);
     }
   });
 
   const handleDelete = guard(async (fueling) => {
-    const confirmed = window.confirm("¿Seguro que quieres borrar este repostaje?");
+    const confirmed = window.confirm(`¿Seguro que quieres borrar este registro de ${entryLabel}?`);
 
     if (!confirmed) {
       return;
@@ -250,7 +257,7 @@ export default function Fuelings() {
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.message || "Error al borrar el repostaje");
+        throw new Error(errorData.message || `Error al borrar el registro de ${entryLabel}`);
       }
 
       void refreshVehicle(selectedVehicle.id);
@@ -258,7 +265,7 @@ export default function Fuelings() {
       reloadHistory();
     } catch (deleteError) {
       if (!isActive()) return;
-      setError(deleteError.message || "Error borrando repostaje");
+      setError(deleteError.message || `Error al borrar el registro de ${entryLabel}`);
     } finally {
       setDeletingId(null);
     }
@@ -266,15 +273,15 @@ export default function Fuelings() {
 
   const fuelingHelpItems = [
     {
-      title: "Repostaje completo",
-      text: "Marca este tipo cuando llenes el depósito hasta arriba. Es el único punto que cierra un ciclo y permite un consumo verificado.",
+      title: formatRefuelingType("complete", electric),
+      text: electric ? "Úsala cuando cargues la batería hasta el 100 %. Cierra el ciclo y permite calcular el consumo verificado." : "Marca este tipo cuando llenes el depósito hasta arriba. Es el único punto que cierra un ciclo y permite un consumo verificado.",
     },
     {
-      title: "Repostaje parcial",
-      text: "Sirve para registrar un tramo intermedio. No muestra consumo porque no es fiable hasta cerrar el ciclo con un repostaje completo.",
+      title: formatRefuelingType("partial", electric),
+      text: `Registra un tramo intermedio. El consumo se verifica al cerrar el ciclo con ${electric ? "una recarga completa" : "un repostaje completo"}.`,
     },
     {
-      title: "Repostaje inicial",
+      title: formatRefuelingType("initial", electric),
       text: "Úsalo en el primer registro para arrancar el seguimiento. Solo fija el punto de partida; no genera consumo exacto.",
     },
   ];
@@ -327,13 +334,13 @@ export default function Fuelings() {
       <Surface as="article" className="fl-workspace fl-fuelings">
         <header className="fl-workspace-heading">
           <div className="min-w-0 flex-1 basis-80">
-            <h2 className="fl-page-title">Repostajes</h2>
-            <p className="fl-supporting mt-3">Historial detallado de repostajes con cálculo por ciclo lleno a lleno.</p>
+            <h2 className="fl-page-title">{historyLabel}</h2>
+            <p className="fl-supporting mt-3">{electric ? "Historial de recargas con consumo calculado entre cargas completas." : "Historial detallado de repostajes con cálculo por ciclo lleno a lleno."}</p>
           </div>
           <div className="fl-fueling-tools">
-            <Button type="button" disabled={submitting || !!deletingId} onClick={openCreateForm}><Plus aria-hidden="true" />Nuevo repostaje</Button>
-            <Button type="button" variant="outline" size="icon" onClick={() => setExportTarget({ reportType: "fuelings", vehicle: selectedVehicle })} aria-label="Exportar repostajes" title="Exportar repostajes"><Download aria-hidden="true" /></Button>
-            <Button type="button" variant="ghost" onClick={() => setShowHelp(true)} aria-label="Ayuda de repostaje" title="Ayuda de repostaje" className="w-11 px-0 sm:w-auto sm:px-4"><CircleHelp aria-hidden="true" /><span className="hidden sm:inline">Ayuda de repostaje</span></Button>
+            <Button type="button" disabled={submitting || !!deletingId} onClick={openCreateForm}><Plus aria-hidden="true" />{newLabel}</Button>
+            <Button type="button" variant="outline" size="icon" onClick={() => setExportTarget({ reportType: "fuelings", vehicle: selectedVehicle })} aria-label={`Exportar ${historyLabel.toLowerCase()}`} title={`Exportar ${historyLabel.toLowerCase()}`}><Download aria-hidden="true" /></Button>
+            <Button type="button" variant="ghost" onClick={() => setShowHelp(true)} aria-label={`Ayuda de ${entryLabel}`} title={`Ayuda de ${entryLabel}`} className="w-11 px-0 sm:w-auto sm:px-4"><CircleHelp aria-hidden="true" /><span className="hidden sm:inline">Ayuda de {entryLabel}</span></Button>
           </div>
         </header>
         <div className="fl-ledger-heading"><h3 className="fl-section-title">Historial</h3>{!loading && (!error || fuelings.length > 0) ? <p className="fl-ledger-count">{totalItems} registros</p> : null}</div>
@@ -345,10 +352,10 @@ export default function Fuelings() {
         ) : null}
 
         {loading ? (
-          <div role="status" className="fl-expense-state">Cargando repostajes...</div>
+          <div role="status" className="fl-expense-state">Cargando {historyLabel.toLowerCase()}...</div>
         ) : fuelings.length === 0 && (error || historyError) ? null : fuelings.length === 0 ? (
           <div className="fl-expense-state">
-            No hay repostajes registrados. ¡Crea uno para empezar!
+            {electric ? "Todavía no hay recargas registradas." : "No hay repostajes registrados. ¡Crea uno para empezar!"}
           </div>
         ) : (
           <div className="fl-fueling-records">
@@ -414,7 +421,7 @@ export default function Fuelings() {
 
                   <div className="fl-fueling-data">
                     <div>
-                      <p className="fl-data-label">Combustible</p>
+                      <p className="fl-data-label">{electric ? "Energía" : "Combustible"}</p>
                       <p className="fl-data-value">{formatFuelType(fueling.fuelType)}</p>
                     </div>
 
@@ -442,8 +449,8 @@ export default function Fuelings() {
                     </div>
 
                     <div>
-                      <p className="fl-data-label">Repostaje</p>
-                      <p className="fl-data-value">{formatRefuelingType(fueling.refueling)}</p>
+                      <p className="fl-data-label">{electric ? "Recarga" : "Repostaje"}</p>
+                      <p className="fl-data-value">{formatRefuelingType(fueling.refueling, electric)}</p>
                     </div>
 
                     <div>
@@ -473,7 +480,7 @@ export default function Fuelings() {
                             <span className="font-semibold">Consumo pendiente de cerrar ciclo</span>
                           </div>
                           <p className="mt-2 leading-6 text-slate-400">
-                            Este repostaje se guarda como tramo intermedio. El consumo real aparecerá cuando un repostaje completo cierre el ciclo.
+                            El consumo verificado aparecerá al cerrar el ciclo con {electric ? "una recarga completa" : "un repostaje completo"}.
                           </p>
                         </div>
                     ) : null}
@@ -498,7 +505,7 @@ export default function Fuelings() {
         )}
         {totalPages > 1 && (
           <div className="fl-fueling-pagination">
-            <Pagination aria-label="Páginas de repostajes">
+            <Pagination aria-label={`Páginas de ${historyLabel.toLowerCase()}`}>
               <PaginationContent className="flex-wrap justify-center overflow-visible">
                 <PaginationItem>
                   <PaginationPrevious
@@ -563,10 +570,10 @@ export default function Fuelings() {
       </Surface>
 
       {showForm ? (
-        <DialogFrame dialogRef={formDialogRef} titleId={formDialogTitleId} title={editingFueling ? "Editar repostaje" : "Nuevo repostaje"} description={`${selectedVehicle.brand} ${selectedVehicle.model}`} onClose={closeFormDialog} className="fl-fueling-dialog">
+        <DialogFrame dialogRef={formDialogRef} titleId={formDialogTitleId} title={editingFueling ? `Editar ${entryLabel}` : newLabel} description={`${selectedVehicle.brand} ${selectedVehicle.model}`} onClose={closeFormDialog} className="fl-fueling-dialog">
             <form onSubmit={handleSubmit} aria-busy={submitting} className="space-y-6">
               <FormErrorSummary message={formError?.message} fields={formError?.fields || {}} prefix="fueling" />
-              <fieldset className="fl-vehicle-fieldset"><legend>Datos del repostaje</legend>
+              <fieldset className="fl-vehicle-fieldset"><legend>{electric ? "Datos de la recarga" : "Datos del repostaje"}</legend>
               <div className="fl-form-grid">
                 <div>
                   <label htmlFor="fueling-date" className="fl-label mb-2 block">Fecha</label>
@@ -595,10 +602,10 @@ export default function Fuelings() {
 
               <div className="fl-form-grid">
                 <div>
-                  <label htmlFor="fueling-refueling" className="fl-label mb-2 block">Tipo de repostaje</label>
+                  <label htmlFor="fueling-refueling" className="fl-label mb-2 block">Tipo de {entryLabel}</label>
                   <CustomSelect
                     appearance="atlantic"
-                    options={REFUELING_TYPE_OPTIONS}
+                    options={refuelingOptions}
                     {...fieldProps("refueling")}
                     name="refueling"
                     value={formData.refueling}
@@ -607,7 +614,7 @@ export default function Fuelings() {
                   />
                 </div>
                 <div>
-                  <label htmlFor="fueling-fuelType" className="fl-label mb-2 block">Tipo de combustible</label>
+                  <label htmlFor="fueling-fuelType" className="fl-label mb-2 block">{electric ? "Tipo de energía" : "Tipo de combustible"}</label>
                   <CustomSelect
                     appearance="atlantic"
                     options={fuelOptions.length > 0 ? fuelOptions : FUEL_TYPE_OPTIONS}
@@ -615,7 +622,7 @@ export default function Fuelings() {
                     name="fuelType"
                     value={formData.fuelType}
                     onChange={(value) => handleSelectChange("fuelType", value)}
-                    placeholder="Selecciona combustible"
+                    placeholder={electric ? "Selecciona energía" : "Selecciona combustible"}
                   />
                 </div>
               </div>
@@ -635,7 +642,7 @@ export default function Fuelings() {
                   />
                 </div>
                 <div>
-                  <label htmlFor="fueling-liters" className="fl-label mb-2 block">Cantidad ({formQuantityUnit})</label>
+                  <label htmlFor="fueling-liters" className="fl-label mb-2 block">{formData.fuelType === "electricity" ? "Energía cargada" : "Cantidad"} ({formQuantityUnit})</label>
                   <Input
                     type="number"
                     step="0.01"
@@ -747,16 +754,16 @@ export default function Fuelings() {
                 type="submit"
                 pending={submitting} pendingLabel="Guardando..." disabled={submitting}
               >
-                {editingFueling ? "Guardar cambios" : "Guardar repostaje"}
+                {editingFueling ? "Guardar cambios" : `Guardar ${entryLabel}`}
               </Button></div>
             </form>
         </DialogFrame>
       ) : null}
 
       {showHelp ? (
-        <DialogFrame dialogRef={helpDialogRef} titleId={helpDialogTitleId} title="Cómo registrar el repostaje" onClose={closeHelpDialog}>
+        <DialogFrame dialogRef={helpDialogRef} titleId={helpDialogTitleId} title={electric ? "Cómo registrar la recarga" : "Cómo registrar el repostaje"} onClose={closeHelpDialog}>
             <p className="mt-4 text-sm leading-6 text-slate-300">
-              La app calcula el consumo real con el método lleno a lleno. Los repostajes parciales sirven como tramos intermedios y se muestran como estimación hasta que llegue otro repostaje completo.
+              {electric ? "La app calcula el consumo verificado entre cargas completas. Las recargas parciales se tienen en cuenta al cerrar el ciclo." : "La app calcula el consumo real con el método lleno a lleno. Los repostajes parciales sirven como tramos intermedios y se muestran como estimación hasta que llegue otro repostaje completo."}
             </p>
 
             <div className="mt-5 space-y-3">

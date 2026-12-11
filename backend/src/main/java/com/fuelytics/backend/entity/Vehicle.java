@@ -37,7 +37,7 @@ public class Vehicle {
     @Column(nullable = false)
     private int power;
 
-    private int cc;
+    private Integer cc;
 
     @Column(nullable = false)
     private int year;
@@ -126,11 +126,11 @@ public class Vehicle {
         this.power = power;
     }
 
-    public int getCc() {
+    public Integer getCc() {
         return cc;
     }
 
-    public void setCc(int cc) {
+    public void setCc(Integer cc) {
         this.cc = cc;
     }
 

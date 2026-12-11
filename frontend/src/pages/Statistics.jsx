@@ -46,6 +46,9 @@ export default function Statistics() {
   const expensesMetricRef = useRef(null);
   const consumptionUnit = getConsumptionUnit(selectedVehicle.vehicleType, selectedVehicle.vehicleEnergyType);
   const distanceUnit = getOdometerUnit(selectedVehicle.vehicleType);
+  const electric = selectedVehicle.vehicleEnergyType === "electric";
+  const entriesLabel = electric ? "recargas" : "repostajes";
+  const energyLabel = electric ? "Electricidad" : "Combustible";
   const quantityUnit = getQuantityUnit(selectedVehicle.vehicleEnergyType);
   const unitPriceLabel = getUnitPriceLabel(selectedVehicle.vehicleEnergyType);
   const costRateLabel = selectedVehicle.vehicleType === "agricultural" ? "Coste por hora" : "Coste por 100 km";
@@ -108,8 +111,8 @@ export default function Statistics() {
   const isSpending = selectedMetric === "spending";
   const metricInfo = {
     consumption: { label: "Consumo", title: "Consumo medio acumulado", unit: consumptionUnit, digits: 2 },
-    fuelPrice: { label: "Precio", title: "Precio medio del combustible acumulado", unit: unitPriceLabel, digits: 3 },
-    distance: { label: distanceUnit === "h" ? "Horas de uso" : "Distancia", title: distanceUnit === "h" ? "Horas entre repostajes" : "Distancia entre repostajes", unit: distanceUnit, digits: 1 },
+    fuelPrice: { label: "Precio", title: electric ? "Precio medio de la electricidad acumulado" : "Precio medio del combustible acumulado", unit: unitPriceLabel, digits: 3 },
+    distance: { label: distanceUnit === "h" ? "Horas de uso" : "Distancia", title: `${distanceUnit === "h" ? "Horas" : "Distancia"} entre ${entriesLabel}`, unit: distanceUnit, digits: 1 },
     monthly: { label: "Por mes", title: "Consumo mensual", unit: consumptionUnit, digits: 2 },
     spending: { label: "Gastos", title: "Reparto de gastos", unit: "€", digits: 2 },
     costPer100Km: { label: "Coste", title: `${costRateLabel} acumulado`, unit: costUnit, digits: 2 },
@@ -124,7 +127,7 @@ export default function Statistics() {
     return { primary: read("--primary"), foreground: read("--foreground"), muted: read("--muted-foreground"), surface: read("--popover"), border: read("--border-subtle"), font: read("--font-sans") };
   }, []);
   const chartData = isSpending ? {
-    labels: spending.categories.map((category) => category.key === "fuel" ? "Combustible" : formatExpenseType(category.key)),
+    labels: spending.categories.map((category) => category.key === "fuel" ? energyLabel : formatExpenseType(category.key)),
     datasets: [{ data: spending.categories.map((category) => category.amount), backgroundColor: spending.categories.map((category) => expenseColors[category.key] || expenseColors.other), borderColor: colors.surface, borderWidth: 3, hoverOffset: 0 }],
   } : isMonthly ? {
     labels: monthNames.map((name) => name.slice(0, 3)),
@@ -152,16 +155,16 @@ export default function Statistics() {
   const cards = [
     { key: "consumption", label: "Consumo medio", value: summary.verifiedCycles ? `${number(summary.averageConsumption)} ${consumptionUnit}` : "—", note: `${number(summary.verifiedDistance, 0)} ${distanceUnit} · ${number(summary.verifiedQuantity)} ${quantityUnit}` },
     { key: "costPer100Km", label: costRateLabel, value: summary.verifiedCycles ? `${number(summary.costPerUnit)} €` : "—", note: `${number(summary.verifiedPrice)} €` },
-    { key: "fuelPrice", label: "Precio medio combustible", value: summary.verifiedCycles ? `${number(summary.averageUnitPrice, 3)} ${unitPriceLabel}` : "—", note: `Media ponderada por la cantidad de ${quantityUnit}` },
+    { key: "fuelPrice", label: electric ? "Precio medio por kWh" : "Precio medio combustible", value: summary.verifiedCycles ? `${number(summary.averageUnitPrice, 3)} ${unitPriceLabel}` : "—", note: `Media ponderada por la cantidad de ${quantityUnit}` },
   ];
   const recentFuelings = useMemo(() => [...fuelingRows].reverse().slice(0, 5), [fuelingRows]);
   const exportDateRange = useMemo(() => {
     const dates = fuelings.map((fueling) => fueling.date).filter(Boolean).sort();
     return dates.length ? { startDate: dates[0], endDate: dates.at(-1) } : {};
   }, [fuelings]);
-  const chartDescription = isSpending ? "Combustible y gastos registrados, sin duplicar el combustible en las categorías. Los porcentajes se calculan sobre el total del periodo."
-    : isMonthly ? "Consumo ponderado por la distancia recorrida. Los repostajes parciales se incluyen en el mes del siguiente llenado completo. Un mes sin datos no equivale a consumo cero."
-      : selectedMetric === "distance" ? `Diferencia de ${distanceUnit === "h" ? "horas" : "kilómetros"} registrada entre repostajes. No es una estimación de autonomía.`
+  const chartDescription = isSpending ? `${energyLabel} y otros gastos registrados. Los porcentajes se calculan sobre el total del periodo.`
+    : isMonthly ? `Consumo ponderado por la distancia recorrida. Los registros parciales se incluyen en el mes en que se cierra el ciclo con ${electric ? "una recarga completa" : "un repostaje completo"}. Un mes sin datos no equivale a consumo cero.`
+      : selectedMetric === "distance" ? `Diferencia de ${distanceUnit === "h" ? "horas" : "kilómetros"} registrada entre ${entriesLabel}. No es una estimación de autonomía.`
         : "Media acumulada desde el inicio del historial. Los filtros limitan los puntos visibles, sin reiniciar la media ni modificar los cálculos.";
 
   return (
@@ -204,7 +207,7 @@ export default function Statistics() {
                 <summary>{isMonthly ? "Detalle mensual" : isSpending ? "Gastos por categoría" : "Ver datos de la gráfica"}</summary>
                 <table><caption className="sr-only">{active.title}{isMonthly ? ` de ${year}` : ""}</caption>
                   <thead><tr><th scope="col">{isMonthly ? "Mes" : isSpending ? "Categoría" : "Fecha"}</th>{isSpending ? <th scope="col">Porcentaje</th> : null}<th scope="col">{isSpending ? "Importe (€)" : active.unit}</th></tr></thead>
-                  <tbody>{isMonthly ? months.map((month) => <tr key={month.month}><th scope="row" className="capitalize">{monthNames[month.month]}</th><td>{month.value == null ? <span aria-label="Sin datos suficientes">—</span> : number(month.value)}</td></tr>) : isSpending ? spending.categories.map((category) => <tr key={category.key}><th scope="row"><span className="fl-statistics-category"><span className="fl-statistics-swatch" style={{ backgroundColor: expenseColors[category.key] || expenseColors.other }} aria-hidden="true" />{category.key === "fuel" ? "Combustible" : formatExpenseType(category.key)}</span></th><td>{number(category.percentage, 1)} %</td><td>{number(category.amount)}</td></tr>) : points.map((point) => <tr key={point.id}><th scope="row">{formatFullDate(point.date)}</th><td>{number(point.value, active.digits)}</td></tr>)}</tbody>
+                  <tbody>{isMonthly ? months.map((month) => <tr key={month.month}><th scope="row" className="capitalize">{monthNames[month.month]}</th><td>{month.value == null ? <span aria-label="Sin datos suficientes">—</span> : number(month.value)}</td></tr>) : isSpending ? spending.categories.map((category) => <tr key={category.key}><th scope="row"><span className="fl-statistics-category"><span className="fl-statistics-swatch" style={{ backgroundColor: expenseColors[category.key] || expenseColors.other }} aria-hidden="true" />{category.key === "fuel" ? energyLabel : formatExpenseType(category.key)}</span></th><td>{number(category.percentage, 1)} %</td><td>{number(category.amount)}</td></tr>) : points.map((point) => <tr key={point.id}><th scope="row">{formatFullDate(point.date)}</th><td>{number(point.value, active.digits)}</td></tr>)}</tbody>
                 </table>
               </details> : null}
             </>}
@@ -221,20 +224,20 @@ export default function Statistics() {
       <Surface as="article" className="fl-workspace">
         <div className="flex items-center justify-between gap-4">
           <div>
-            <h3 className="fl-section-title">Últimos repostajes</h3>
+            <h3 className="fl-section-title">{electric ? "Últimas recargas" : "Últimos repostajes"}</h3>
           </div>
           {!loading && !error ? <p className="fl-ledger-count">{fuelings.length} registros</p> : null}
         </div>
 
-        {loading ? <div role="status" className="fl-expense-state">Cargando últimos repostajes...</div> : error ? (
-          <p className="fl-expense-state">No se pudieron cargar los últimos repostajes.</p>
+        {loading ? <div role="status" className="fl-expense-state">Cargando historial de {entriesLabel}...</div> : error ? (
+          <p className="fl-expense-state">No se pudo cargar el historial de {entriesLabel}.</p>
         ) : recentFuelings.length === 0 ? (
           <div className="fl-expense-state">
-            Todavía no hay repostajes para mostrar.
+            Todavía no hay {entriesLabel} para mostrar.
           </div>
         ) : (
           <div className="mt-5">
-            <table className="fl-statistics-history"><caption className="sr-only">Los cinco repostajes más recientes</caption>
+            <table className="fl-statistics-history"><caption className="sr-only">Historial reciente de {entriesLabel}</caption>
               <thead>
                 <tr>
                   <th scope="col">Fecha</th>

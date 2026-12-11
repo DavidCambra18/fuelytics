@@ -22,7 +22,10 @@ function buildFallbackFilename(reportType, vehicle, startDate, endDate, format) 
         ? `hasta_${endDate}`
         : "todo";
 
-  return `fuelytics_${REPORT_LABELS[reportType] || reportType}_${vehicleLabel}_${dateLabel}.${format}`;
+  const reportLabel = reportType === "fuelings" && vehicle?.vehicleEnergyType === "electric"
+    ? "recargas"
+    : REPORT_LABELS[reportType] || reportType;
+  return `fuelytics_${reportLabel}_${vehicleLabel}_${dateLabel}.${format}`;
 }
 
 function extractFilename(contentDisposition) {

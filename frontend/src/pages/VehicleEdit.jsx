@@ -76,7 +76,7 @@ export default function VehicleEdit() {
           brand: form.brand.trim(),
           model: form.model.trim(),
           power: Number(form.power),
-          cc: form.cc ? Number(form.cc) : null,
+          cc: form.vehicleEnergyType !== "electric" && form.cc !== "" ? Number(form.cc) : null,
           year: Number(form.year),
           odometer: form.odometer ? Number(form.odometer) : null,
           tankCapacity: form.tankCapacity ? Number(form.tankCapacity) : null,
@@ -191,7 +191,7 @@ export default function VehicleEdit() {
               />
               {fieldErrors.power ? <p id="vehicle-power-error" className="text-sm text-destructive">Campo obligatorio</p> : null}
             </div>
-            <div className="fl-field-group">
+            {form.vehicleEnergyType !== "electric" && <div className="fl-field-group">
               <label htmlFor="vehicle-cc" className="fl-label">Cilindrada (cc) <span className="text-muted-foreground">(opcional)</span></label>
               <Input
                 id="vehicle-cc"
@@ -204,7 +204,7 @@ export default function VehicleEdit() {
                 value={form.cc}
                 onChange={handleChange("cc")}
               />
-            </div>
+            </div>}
             <div className="fl-field-group">
               <label htmlFor="vehicle-gearbox" className="fl-label">Cambio *</label>
               <CustomSelect

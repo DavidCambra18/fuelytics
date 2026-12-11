@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.web.server.ResponseStatusException;
 import com.fuelytics.backend.entity.User;
 import com.fuelytics.backend.entity.Vehicle;
+import com.fuelytics.backend.entity.enums.VehicleEnergyType;
 import com.fuelytics.backend.repository.*;
 
 class VehiclePrivacyTest {
@@ -63,6 +64,16 @@ class VehiclePrivacyTest {
         var response = service.getVehicleById(1, null);
         assertEquals(7.25, response.getAvgConsumption());
         assertEquals(8, response.getFuelEntriesCount());
+    }
+
+    @Test
+    void electricVehicleDoesNotExposeLegacyDisplacement() {
+        vehicle.setCc(1200);
+        vehicle.setVehicleEnergyType(VehicleEnergyType.electric);
+        assertNull(service.getVehicleById(1, "owner@example.com").getCc());
+
+        vehicle.setVehicleEnergyType(VehicleEnergyType.hybrid_gasoline);
+        assertEquals(1200, service.getVehicleById(1, "owner@example.com").getCc());
     }
 
     @Test

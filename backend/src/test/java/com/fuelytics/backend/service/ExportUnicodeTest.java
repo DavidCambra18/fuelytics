@@ -16,6 +16,52 @@ import com.fuelytics.backend.repository.*;
 
 class ExportUnicodeTest {
     @Test
+    void electricReportsUseChargeLabelsAndElectricityUnits() throws Exception {
+        var vehicles = mock(VehicleRepository.class);
+        var users = mock(UserRepository.class);
+        var fuelings = mock(FuelingRepository.class);
+        var expenses = mock(ExpenseRepository.class);
+        var owner = new User();
+        owner.setId(1);
+        var vehicle = new Vehicle();
+        vehicle.setId(2);
+        vehicle.setUser(owner);
+        vehicle.setBrand("Hyundai");
+        vehicle.setModel("Kona Electric");
+        vehicle.setVehicleEnergyType(VehicleEnergyType.electric);
+        vehicle.setVehicleType(VehicleType.car);
+        var charge = new FuelEntry();
+        charge.setDate(LocalDate.of(2026, 12, 11));
+        charge.setFuelType(FuelType.electricity);
+        charge.setRefueling(RefuelingType.partial);
+        charge.setDistance(new BigDecimal("100"));
+        charge.setLiters(new BigDecimal("12"));
+        charge.setPriceTotal(new BigDecimal("3"));
+        charge.setPricePerLiter(new BigDecimal("0.250"));
+        when(users.findByEmail("owner@example.com")).thenReturn(owner);
+        when(vehicles.findById(2)).thenReturn(Optional.of(vehicle));
+        when(fuelings.findByVehicleIdOrderByDateDesc(2)).thenReturn(List.of(charge));
+        var service = new ExportService(vehicles, users, fuelings, expenses, new ConsumptionCalculator());
+
+        var history = service.exportFuelings(2, null, null, "owner@example.com");
+        assertTrue(history.getHeaders().getFirst("Content-Disposition").contains("fuelytics_recargas"));
+        try (var document = Loader.loadPDF(history.getBody())) {
+            String text = new PDFTextStripper().getText(document);
+            assertTrue(text.contains("Informe de recargas"));
+            assertTrue(text.contains("Parcial"));
+            assertTrue(text.contains("12 kWh"));
+            assertTrue(text.contains("€/kWh"));
+        }
+        try (var document = Loader.loadPDF(service.exportSummary(2, null, null, "owner@example.com").getBody())) {
+            String text = new PDFTextStripper().getText(document);
+            assertTrue(text.contains("Recargas"));
+            assertTrue(text.contains("Coste electricidad"));
+            assertTrue(text.contains("kWh/100 km"));
+            assertTrue(text.contains("€/kWh"));
+        }
+    }
+
+    @Test
     void exportsUnicodeNamesAndReplacesUnsupportedGlyphsWithoutFailing() throws Exception {
         var vehicles = mock(VehicleRepository.class);
         var users = mock(UserRepository.class);

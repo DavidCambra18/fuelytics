@@ -34,6 +34,9 @@ function ExportReportDialog({
   const [endDate, setEndDate] = useState(defaultEndDate);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const reportTitle = reportType === "fuelings" && vehicle.vehicleEnergyType === "electric"
+    ? "Exportar recargas"
+    : REPORT_TITLES[reportType] || "Exportar informe";
   const { dialogRef, titleId, close: closeDialog } = useDialogAccessibility(true, onClose);
 
   const handleSubmit = guard(async (event) => {
@@ -122,13 +125,13 @@ function ExportReportDialog({
         </form>
   </>);
   return appearance === "atlantic" ? (
-    <DialogFrame dialogRef={dialogRef} titleId={titleId} title={REPORT_TITLES[reportType] || "Exportar informe"} description={`${vehicle.brand} ${vehicle.model} · El archivo se descargará con el rango de fechas seleccionado.`} onClose={closeDialog}>
+    <DialogFrame dialogRef={dialogRef} titleId={titleId} title={reportTitle} description={`${vehicle.brand} ${vehicle.model} · El archivo se descargará con el rango de fechas seleccionado.`} onClose={closeDialog}>
       {content}
     </DialogFrame>
-  ) : <LegacyExportFrame dialogRef={dialogRef} titleId={titleId} reportType={reportType} onClose={closeDialog}>{content}</LegacyExportFrame>;
+  ) : <LegacyExportFrame dialogRef={dialogRef} titleId={titleId} reportTitle={reportTitle} onClose={closeDialog}>{content}</LegacyExportFrame>;
 }
 
-function LegacyExportFrame({ dialogRef, titleId, reportType, onClose, children }) {
+function LegacyExportFrame({ dialogRef, titleId, reportTitle, onClose, children }) {
   return (
     <ViewportPortal>
     <div
@@ -149,7 +152,7 @@ function LegacyExportFrame({ dialogRef, titleId, reportType, onClose, children }
           <div>
             <p className="text-xs uppercase tracking-[0.24em] text-teal-300">Exportación</p>
             <h3 id={titleId} className="mt-2 text-2xl font-semibold text-white">
-              {REPORT_TITLES[reportType] || "Exportar informe"}
+              {reportTitle}
             </h3>
             <p className="mt-2 text-sm leading-6 text-slate-300">
               El archivo se descargará con el rango de fechas seleccionado.

@@ -59,7 +59,11 @@ export default function RouteNavigation() {
       if (anchor) anchor.scrollIntoView({ behavior: "instant" });
       else window.scrollTo({ left: target.x, top: target.y, behavior: "instant" });
       // If the saved position cannot be reached, retry only as the view grows.
-      if (anchor || window.scrollY >= target.y || !content.querySelector('[role="status"]')) stopRestoring();
+      if (hash) {
+        if (anchor || !content.querySelector('[aria-busy="true"]')) stopRestoring();
+      } else if (window.scrollY >= target.y || !content.querySelector('[role="status"]')) {
+        stopRestoring();
+      }
     }
     const stopOnScrollKey = (event) => {
       if (["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End", " "].includes(event.key)) stopRestoring();

@@ -3,6 +3,7 @@ package com.fuelytics.backend.service;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,6 +49,24 @@ public class MaintenanceReminderService {
         Vehicle vehicle = ownedVehicle(vehicleId, email, false);
         int odometer = currentOdometer(vehicle);
         return reminders.findByVehicleIdOrderByIdDesc(vehicleId).stream().map(r -> response(r, odometer)).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<MaintenanceReminderResponseDTO> dueForUser(Integer userId) {
+        var pending = reminders.findByVehicleUserIdAndCompletedExpenseIsNull(userId);
+        if (pending.isEmpty()) return List.of();
+
+        var historyOdometers = fuelings.maxOdometersForUser(userId).stream()
+                .filter(row -> row.getOdometer() != null)
+                .collect(Collectors.toMap(FuelingRepository.VehicleOdometer::getVehicleId,
+                        FuelingRepository.VehicleOdometer::getOdometer));
+
+        return pending.stream().map(reminder -> {
+            Vehicle vehicle = reminder.getVehicle();
+            int odometer = Math.max(vehicle.getOdometer() == null ? 0 : vehicle.getOdometer(),
+                    historyOdometers.getOrDefault(vehicle.getId(), 0));
+            return response(reminder, odometer);
+        }).filter(reminder -> !"OK".equals(reminder.urgency())).toList();
     }
 
     @Transactional

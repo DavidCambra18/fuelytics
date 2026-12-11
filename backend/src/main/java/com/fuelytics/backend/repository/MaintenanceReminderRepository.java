@@ -9,6 +9,10 @@ import com.fuelytics.backend.entity.MaintenanceReminder;
 public interface MaintenanceReminderRepository extends JpaRepository<MaintenanceReminder, Integer> {
     @EntityGraph(attributePaths = "completedExpense")
     List<MaintenanceReminder> findByVehicleIdOrderByIdDesc(Integer vehicleId);
+
+    @EntityGraph(attributePaths = "vehicle")
+    List<MaintenanceReminder> findByVehicleUserIdAndCompletedExpenseIsNull(Integer userId);
+
     Optional<MaintenanceReminder> findByCompletedExpenseId(Integer expenseId);
 
     List<com.fuelytics.backend.entity.MaintenanceReminder> findByCompletedExpense_IdIn(List<Integer> ids);

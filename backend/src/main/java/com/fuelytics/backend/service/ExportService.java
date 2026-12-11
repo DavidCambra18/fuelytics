@@ -30,6 +30,7 @@ import com.fuelytics.backend.entity.Expense;
 import com.fuelytics.backend.entity.FuelEntry;
 import com.fuelytics.backend.entity.User;
 import com.fuelytics.backend.entity.Vehicle;
+import com.fuelytics.backend.entity.enums.VehicleEnergyType;
 import com.fuelytics.backend.entity.enums.ExpenseType;
 import com.fuelytics.backend.repository.ExpenseRepository;
 import com.fuelytics.backend.repository.FuelingRepository;
@@ -77,11 +78,12 @@ public class ExportService {
                 endDate);
 
         if (fuelings.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No hay repostajes en el rango seleccionado");
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND,
+                    "No hay " + fuelingLabel(vehicle).toLowerCase(Locale.ROOT) + " en el rango seleccionado");
         }
 
         byte[] body = buildFuelingsPdf(vehicle, fuelings, startDate, endDate, fullHistory);
-        return buildResponse(body, buildFileName("repostajes", vehicle, startDate, endDate));
+        return buildResponse(body, buildFileName(fuelingLabel(vehicle).toLowerCase(Locale.ROOT), vehicle, startDate, endDate));
     }
 
     public ResponseEntity<byte[]> exportExpenses(
@@ -201,21 +203,21 @@ public class ExportService {
         String quantityUnit = quantityUnit(vehicle);
 
         List<PdfMetric> metrics = List.of(
-                new PdfMetric("Repostajes", String.valueOf(totals.fuelingCount()), new Color(20, 184, 166)),
+                new PdfMetric(fuelingLabel(vehicle), String.valueOf(totals.fuelingCount()), new Color(20, 184, 166)),
                 new PdfMetric(distanceUnit, formatDecimal(totals.totalDistance(), 2), new Color(15, 118, 110)),
                 new PdfMetric(quantityUnit, formatDecimal(totals.totalQuantity(), 2), new Color(8, 145, 178)),
                 new PdfMetric("Coste", formatDecimal(totals.totalFuelCost(), 2), new Color(12, 74, 110)),
                 new PdfMetric("€/" + quantityUnit, formatDecimal(totals.averageFuelPrice(), 3), new Color(13, 148, 136)));
 
         PdfTable table = new PdfTable(
-                "Historial de repostajes",
-                new String[] { "Fecha", "Odómetro", "Tipo", "Combustible", "Cantidad", "Distancia", "Importe", "Precio/u" },
+                "Historial de " + fuelingLabel(vehicle).toLowerCase(Locale.ROOT),
+                new String[] { "Fecha", "Odómetro", "Tipo", isElectric(vehicle) ? "Energía" : "Combustible", "Cantidad", "Distancia", "Importe", "Precio/u" },
                 new int[] { 12, 10, 10, 16, 10, 10, 10, 8 },
                 fuelings.stream()
                         .map(fueling -> new String[] {
                                 formatDate(fueling.getDate()),
                                 stringOrDash(fueling.getOdometer()),
-                                truncate(translateRefuelingType(fueling.getRefueling()), 12),
+                                truncate(translateRefuelingType(fueling.getRefueling(), isElectric(vehicle)), 12),
                                 truncate(translateFuelType(fueling.getFuelType()), 16),
                                 formatDecimal(fueling.getLiters(), 2) + " " + quantityUnit(fueling),
                                 formatDecimal(fueling.getDistance(), 2) + " " + distanceUnit,
@@ -225,7 +227,7 @@ public class ExportService {
                         .toList());
 
         return buildStyledPdf(
-                "Informe de repostajes",
+                "Informe de " + fuelingLabel(vehicle).toLowerCase(Locale.ROOT),
                 vehicleTitle(vehicle),
                 rangeLabel(startDate, endDate),
                 true,
@@ -276,7 +278,7 @@ public class ExportService {
         String quantityUnit = quantityUnit(vehicle);
 
         List<PdfMetric> metrics = List.of(
-                new PdfMetric("Repostajes", String.valueOf(totals.fuelingCount()), new Color(20, 184, 166)),
+                new PdfMetric(fuelingLabel(vehicle), String.valueOf(totals.fuelingCount()), new Color(20, 184, 166)),
                 new PdfMetric("Gastos de uso", String.valueOf(totals.expenseCount()), new Color(245, 158, 11)),
                 new PdfMetric(distanceUnit, formatDecimal(totals.totalDistance(), 2), new Color(15, 118, 110)),
                 new PdfMetric("Coste total", formatDecimal(totals.totalFuelCost().add(totals.totalExpenseCost()), 2),
@@ -287,11 +289,11 @@ public class ExportService {
                 new String[] { "Métrica", "Valor" },
                 new int[] { 42, 24 },
                 List.of(
-                        new String[] { "Repostajes", String.valueOf(totals.fuelingCount()) },
+                        new String[] { fuelingLabel(vehicle), String.valueOf(totals.fuelingCount()) },
                         new String[] { "Gastos", String.valueOf(totals.expenseCount()) },
                         new String[] { "Distancia (" + distanceUnit + ")", formatDecimal(totals.totalDistance(), 2) },
                         new String[] { "Cantidad principal (" + quantityUnit + ")", formatDecimal(totals.totalQuantity(), 2) },
-                        new String[] { "Coste combustible", formatDecimal(totals.totalFuelCost(), 2) },
+                        new String[] { isElectric(vehicle) ? "Coste electricidad" : "Coste combustible", formatDecimal(totals.totalFuelCost(), 2) },
                         new String[] { "Coste gastos", formatDecimal(totals.totalExpenseCost(), 2) },
                         new String[] { "Consumo medio (" + consumptionUnit(vehicle) + ")", formatDecimal(totals.averageConsumption(), 2) },
                         new String[] { "Coste por " + distanceRateLabel(vehicle), formatDecimal(totals.costPerDistanceUnit(), 2) },
@@ -854,11 +856,19 @@ public class ExportService {
         };
     }
 
-    private String translateRefuelingType(Object typeObj) {
+    private boolean isElectric(Vehicle vehicle) {
+        return vehicle.getVehicleEnergyType() == VehicleEnergyType.electric;
+    }
+
+    private String fuelingLabel(Vehicle vehicle) {
+        return isElectric(vehicle) ? "Recargas" : "Repostajes";
+    }
+
+    private String translateRefuelingType(Object typeObj, boolean electric) {
         if (typeObj == null)
             return "-";
         return switch (typeObj.toString().toLowerCase(Locale.ROOT)) {
-            case "complete" -> "Lleno";
+            case "complete" -> electric ? "Completa" : "Lleno";
             case "partial" -> "Parcial";
             case "initial" -> "Inicial";
             default -> typeObj.toString();

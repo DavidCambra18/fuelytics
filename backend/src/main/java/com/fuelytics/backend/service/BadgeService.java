@@ -4,12 +4,15 @@ import java.time.LocalDate;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.fuelytics.backend.dto.UserBadgeResponseDTO;
 import com.fuelytics.backend.entity.User;
 import com.fuelytics.backend.entity.UserBadge;
 import com.fuelytics.backend.entity.Vehicle;
 import com.fuelytics.backend.entity.enums.ExpenseType;
+import com.fuelytics.backend.notification.InAppNotification;
 import com.fuelytics.backend.repository.BadgeRepository;
 import com.fuelytics.backend.repository.ExpenseRepository;
 import com.fuelytics.backend.repository.FuelingRepository;
@@ -24,19 +27,22 @@ public class BadgeService {
     private final FuelingRepository fuelingRepository;
     private final ExpenseRepository expenseRepository;
     private final UserRepository userRepository;
+    private final ApplicationEventPublisher events;
 
     public BadgeService(UserBadgeRepository userBadgeRepository,
             BadgeRepository badgeRepository,
             FuelingRepository fuelingRepository,
             ExpenseRepository expenseRepository,
-            UserRepository userRepository) {
+            UserRepository userRepository, ApplicationEventPublisher events) {
         this.userBadgeRepository = userBadgeRepository;
         this.badgeRepository = badgeRepository;
         this.fuelingRepository = fuelingRepository;
         this.expenseRepository = expenseRepository;
         this.userRepository = userRepository;
+        this.events = events;
     }
 
+    @Transactional
     public void checkFuelingBadges(User user, Vehicle vehicle) {
         long fuelingCount = fuelingRepository.findByVehicleIdOrderByDateDesc(vehicle.getId()).size();
 
@@ -49,6 +55,7 @@ public class BadgeService {
         }
     }
 
+    @Transactional
     public void checkExpenseBadges(User user, Vehicle vehicle) {
         var expenses = expenseRepository.findByVehicleIdOrderByDateDesc(vehicle.getId());
 
@@ -74,6 +81,8 @@ public class BadgeService {
                 userBadge.setVehicle(vehicle);
                 userBadge.setEarnedDate(LocalDate.now());
                 userBadgeRepository.save(userBadge);
+                events.publishEvent(new InAppNotification(user.getId(), InAppNotification.Type.BADGE_EARNED,
+                        badgeId, badge.getName()));
             });
         }
     }

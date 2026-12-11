@@ -81,7 +81,7 @@ export default function MyProfile() {
   if (loading) {
     return (
       <div className="section-shell pb-10 text-slate-100">
-        <Surface as="section" role="status" aria-live="polite" className="fl-workspace fl-community-state mx-auto max-w-5xl">
+        <Surface as="section" role="status" aria-live="polite" aria-busy="true" className="fl-workspace fl-community-state mx-auto max-w-5xl">
           Cargando perfil...
         </Surface>
       </div>
@@ -212,7 +212,7 @@ export default function MyProfile() {
 
                 </div>
 
-                <Surface as="section" className="fl-surface fl-workspace">
+                <Surface as="section" id="logros" className="fl-surface fl-workspace scroll-mt-4">
                   <div className="mb-6 flex items-center justify-between">
                     <div>
                       <h2 className="fl-section-title">Logros e insignias</h2>

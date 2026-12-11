@@ -49,8 +49,8 @@ public class GasStationService {
     public GasStationService(
             @Value("${app.gas-stations.source-url:https://energia.serviciosmin.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/EstacionesTerrestres/}") String sourceUrl,
             @Value("${app.gas-stations.radius-km:15}") double defaultRadiusKm,
-            @Value("${app.gas-stations.connect-timeout-seconds:40}") long connectTimeoutSeconds,
-            @Value("${app.gas-stations.request-timeout-seconds:75}") long requestTimeoutSeconds) {
+            @Value("${app.gas-stations.connect-timeout-seconds:80}") long connectTimeoutSeconds,
+            @Value("${app.gas-stations.request-timeout-seconds:80}") long requestTimeoutSeconds) {
         this.sourceUrl = sourceUrl;
         this.defaultRadiusKm = defaultRadiusKm;
         this.requestTimeout = Duration.ofSeconds(requestTimeoutSeconds);

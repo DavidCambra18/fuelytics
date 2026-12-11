@@ -27,6 +27,7 @@ import com.fuelytics.backend.dto.AlertResponseDTO;
 import com.fuelytics.backend.entity.FuelEntry;
 import com.fuelytics.backend.entity.Expense;
 import com.fuelytics.backend.entity.enums.VehicleType;
+import com.fuelytics.backend.entity.enums.VehicleEnergyType;
 import com.fuelytics.backend.entity.enums.ExpenseType;
 
 @Service
@@ -62,7 +63,7 @@ public class VehicleService {
         v.setBrand(dto.getBrand());
         v.setModel(dto.getModel());
         v.setPower(dto.getPower());
-        v.setCc(dto.getCc());
+        v.setCc(v.getVehicleEnergyType() == VehicleEnergyType.electric ? null : dto.getCc());
         v.setYear(dto.getYear());
         v.setOdometer(dto.getOdometer());
         v.setTankCapacity(dto.getTankCapacity());
@@ -106,7 +107,7 @@ public class VehicleService {
         dto.setBrand(v.getBrand());
         dto.setModel(v.getModel());
         dto.setPower(v.getPower());
-        dto.setCc(v.getCc());
+        dto.setCc(v.getVehicleEnergyType() == VehicleEnergyType.electric ? null : v.getCc());
         dto.setYear(v.getYear());
         dto.setOdometer(odometer);
         dto.setTankCapacity(v.getTankCapacity());
@@ -202,7 +203,9 @@ public class VehicleService {
             vehicle.setPower(dto.getPower());
         }
 
-        if (dto.getCc() != null) {
+        if (vehicle.getVehicleEnergyType() == VehicleEnergyType.electric) {
+            vehicle.setCc(null);
+        } else if (dto.getCc() != null) {
             vehicle.setCc(dto.getCc());
         }
 

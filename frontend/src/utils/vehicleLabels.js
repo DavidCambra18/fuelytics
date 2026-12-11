@@ -183,7 +183,11 @@ export function formatGearboxType(value) {
   return GEARBOX_LABELS[value] || toReadableLabel(value);
 }
 
-export function formatRefuelingType(value) {
+export function formatRefuelingType(value, electric = false) {
+  if (electric) {
+    const labels = { complete: "Recarga completa", partial: "Recarga parcial", initial: "Recarga inicial" };
+    return labels[value] || toReadableLabel(value);
+  }
   return REFUELING_TYPE_LABELS[value] || toReadableLabel(value);
 }
 

@@ -57,7 +57,7 @@ export default function Dashboard() {
                     <span className="min-w-0 flex-1">
                       <span className="fl-eyebrow">{vehicle.brand}</span>
                       <h2 className="fl-garage-model">{vehicle.model}</h2>
-                      <span className="fl-vehicle-specs"><span>{vehicle.year}</span><span>{vehicle.power} CV</span><span>{vehicle.cc} cc</span></span>
+                      <span className="fl-vehicle-specs"><span>{vehicle.year}</span><span>{vehicle.power} CV</span>{vehicle.vehicleEnergyType !== "electric" && vehicle.cc > 0 && <span>{vehicle.cc} cc</span>}</span>
                     </span>
                     <ArrowUpRight size={20} className="shrink-0 text-muted-foreground" aria-hidden="true" />
                   </Link>

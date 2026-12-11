@@ -20,7 +20,9 @@ export default function VehicleOverview() {
     { label: "Modelo", value: selectedVehicle.model || "---" },
     { label: "Año", value: selectedVehicle.year || "---" },
     { label: "Potencia", value: selectedVehicle.power ? `${selectedVehicle.power} CV` : "---" },
-    { label: "Cilindrada", value: selectedVehicle.cc ? `${selectedVehicle.cc} cc` : "---" },
+    ...(selectedVehicle.vehicleEnergyType !== "electric"
+      ? [{ label: "Cilindrada", value: selectedVehicle.cc ? `${selectedVehicle.cc} cc` : "---" }]
+      : []),
     { label: "Cambio", value: formatGearboxType(selectedVehicle.gearbox) },
     { label: selectedVehicle.vehicleEnergyType === "electric" ? "Capacidad batería" : "Capacidad depósito", value: selectedVehicle.tankCapacity != null ? `${selectedVehicle.tankCapacity} ${getQuantityUnit(selectedVehicle.vehicleEnergyType)}` : "---" },
     { label: "Consumo oficial", value: selectedVehicle.officialConsumption ? `${selectedVehicle.officialConsumption} ${getConsumptionUnit(selectedVehicle.vehicleType, selectedVehicle.vehicleEnergyType)}` : "---" },

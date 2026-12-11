@@ -14,7 +14,7 @@ public class VehicleResponseDTO {
     private String brand;
     private String model;
     private int power;
-    private int cc;
+    private Integer cc;
     private int year;
     private Integer odometer;
     private BigDecimal tankCapacity;
@@ -75,11 +75,11 @@ public class VehicleResponseDTO {
         this.power = power;
     }
 
-    public int getCc() {
+    public Integer getCc() {
         return cc;
     }
 
-    public void setCc(int cc) {
+    public void setCc(Integer cc) {
         this.cc = cc;
     }
 

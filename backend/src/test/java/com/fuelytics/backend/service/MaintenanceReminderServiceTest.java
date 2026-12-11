@@ -39,6 +39,26 @@ class MaintenanceReminderServiceTest {
         when(expenses.findById(20)).thenReturn(Optional.of(expense));
     }
 
+    @Test void dueRemindersUseTheLatestMileageOrTheTargetDate() {
+        reminder.setTargetOdometer(102000);
+        var dateReminder = new MaintenanceReminder();
+        dateReminder.setId(11);
+        dateReminder.setVehicle(vehicle);
+        dateReminder.setTargetDate(LocalDate.now().plusDays(30));
+        when(reminders.findByVehicleUserIdAndCompletedExpenseIsNull(1)).thenReturn(List.of(reminder, dateReminder));
+        assertEquals(List.of(11), service.dueForUser(1).stream().map(MaintenanceReminderResponseDTO::id).toList());
+
+        var history = mock(FuelingRepository.VehicleOdometer.class);
+        when(history.getVehicleId()).thenReturn(1);
+        when(history.getOdometer()).thenReturn(101500);
+        when(fuelings.maxOdometersForUser(1)).thenReturn(List.of(history));
+        var due = service.dueForUser(1);
+        assertEquals(2, due.size());
+        assertEquals(500, due.get(0).remainingKm());
+        assertEquals("CRITICAL", due.get(0).urgency());
+        assertEquals("WARNING", due.get(1).urgency());
+    }
+
     @Test void createsAnIndependentPendingReminderWithoutWritingAnExpense() {
         var dto = service.save(1, null, new MaintenanceReminderDTO(" Revisión ", " Nota ", null, LocalDate.now().plusDays(60)), "owner@example.com");
         assertEquals("Revisión", dto.title()); assertEquals("Nota", dto.notes());

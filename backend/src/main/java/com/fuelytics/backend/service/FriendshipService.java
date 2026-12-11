@@ -18,6 +18,7 @@ import com.fuelytics.backend.entity.enums.FriendshipStatus;
 import com.fuelytics.backend.repository.FriendshipRepository;
 import com.fuelytics.backend.repository.UserRepository;
 import com.fuelytics.backend.notification.MailNotification;
+import com.fuelytics.backend.notification.InAppNotification;
 
 @Service
 public class FriendshipService {
@@ -114,6 +115,8 @@ public class FriendshipService {
         friendship.setAddressee(addressee);
         friendship.setStatus(FriendshipStatus.PENDING);
         Friendship saved = friendshipRepository.save(friendship);
+        events.publishEvent(new InAppNotification(addressee.getId(), InAppNotification.Type.FRIEND_REQUEST,
+                saved.getId(), requester.getUsername()));
         events.publishEvent(MailNotification.friendRequest(addressee.getEmail(), addressee.getUsername(), requester.getUsername()));
         return toDTO(saved, requester);
     }
@@ -124,7 +127,10 @@ public class FriendshipService {
         Friendship friendship = requireLockedFriendship(friendshipId);
         requirePendingRecipient(friendship, currentUser);
         friendship.setStatus(FriendshipStatus.ACCEPTED);
-        return toDTO(friendshipRepository.save(friendship), currentUser);
+        Friendship saved = friendshipRepository.save(friendship);
+        events.publishEvent(new InAppNotification(friendship.getRequester().getId(),
+                InAppNotification.Type.FRIEND_ACCEPTED, saved.getId(), currentUser.getUsername()));
+        return toDTO(saved, currentUser);
     }
 
     @Transactional

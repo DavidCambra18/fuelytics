@@ -73,7 +73,8 @@ export default function PublicVehicle() {
         };
 
         if (vehicle.showFuelData) {
-          promises.push(loadResource(`/api/vehicles/${id}/fuelings`, setFuelings, [], "fuelings", "No se pudieron cargar los repostajes públicos. Vuelve a intentarlo más tarde."));
+          const historyLabel = vehicle.vehicleEnergyType === "electric" ? "recargas" : "repostajes";
+          promises.push(loadResource(`/api/vehicles/${id}/fuelings`, setFuelings, [], "fuelings", `No se pudo cargar el historial de ${historyLabel}. Vuelve a intentarlo más tarde.`));
         }
 
         if (vehicle.showExpenses) {
@@ -159,7 +160,7 @@ export default function PublicVehicle() {
                 {(!vehicle.showFuelData || !vehicle.showExpenses || !vehicle.showStatistics) && (
                   <div className="fl-public-privacy" role="note" aria-label="Privacidad del vehículo">
                     <LockKeyhole className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    {!vehicle.showFuelData && <span>Repostajes privados</span>}
+                    {!vehicle.showFuelData && <span>{vehicle.vehicleEnergyType === "electric" ? "Recargas privadas" : "Repostajes privados"}</span>}
                     {!vehicle.showExpenses && <span>Gastos privados</span>}
                     {!vehicle.showStatistics && <span>Estadísticas privadas</span>}
                   </div>
@@ -176,7 +177,7 @@ export default function PublicVehicle() {
                       <div className="min-w-0 flex-1">
                         <p className="text-xs font-medium text-muted-foreground">Potencia / Motor</p>
                         <p className="break-words text-base font-semibold text-foreground">
-                          {vehicle.power ? `${vehicle.power} CV` : 'N/D'} {vehicle.cc ? `- ${vehicle.cc} cc` : ''}
+                          {vehicle.power ? `${vehicle.power} CV` : 'N/D'} {vehicle.vehicleEnergyType !== "electric" && vehicle.cc ? `- ${vehicle.cc} cc` : ''}
                         </p>
                       </div>
                     </article>
@@ -223,10 +224,10 @@ export default function PublicVehicle() {
                   {vehicle.showFuelData && (
                     <Surface as="section" className="fl-workspace fl-public-history">
                       <div className="mb-6 flex items-center justify-between shrink-0">
-                        <h2 className="fl-section-title">Últimos repostajes</h2>
+                        <h2 className="fl-section-title">{vehicle.vehicleEnergyType === "electric" ? "Últimas recargas" : "Últimos repostajes"}</h2>
                         <Fuel className="h-5 w-5 text-primary" />
                       </div>
-                      <div tabIndex={0} role="region" aria-label="Historial de repostajes" className="flex-1 overflow-y-auto pr-2 space-y-3 custom-scrollbar">
+                      <div tabIndex={0} role="region" aria-label={vehicle.vehicleEnergyType === "electric" ? "Historial de recargas" : "Historial de repostajes"} className="flex-1 overflow-y-auto pr-2 space-y-3 custom-scrollbar">
                         {sectionErrors.fuelings ? <p role="alert" className="fl-feedback-error">{sectionErrors.fuelings}</p> : fuelings.length > 0 ? (
                           fuelings.map((fuel) => (
                             <article key={fuel.id} className="fl-public-record">
@@ -241,7 +242,7 @@ export default function PublicVehicle() {
                           ))
                         ) : (
                           <div className="flex h-full flex-col items-center justify-center text-center">
-                            <p role={extraLoading ? "status" : undefined} className="text-sm text-muted-foreground">{extraLoading ? "Cargando repostajes..." : "No hay repostajes disponibles para mostrar."}</p>
+                            <p role={extraLoading ? "status" : undefined} className="text-sm text-muted-foreground">{extraLoading ? "Cargando historial..." : "No hay registros disponibles para mostrar."}</p>
                           </div>
                         )}
                       </div>

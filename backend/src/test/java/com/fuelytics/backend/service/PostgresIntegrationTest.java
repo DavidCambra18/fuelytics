@@ -6,6 +6,8 @@ import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.sql.DriverManager;
 import java.time.LocalDate;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -30,6 +32,7 @@ import org.springframework.web.server.ResponseStatusException;
 import com.fuelytics.backend.dto.*;
 import com.fuelytics.backend.entity.*;
 import com.fuelytics.backend.entity.enums.*;
+import com.fuelytics.backend.notification.InAppNotification;
 import com.fuelytics.backend.repository.*;
 import com.fuelytics.backend.security.*;
 
@@ -68,6 +71,7 @@ class PostgresIntegrationTest {
         context.registerBean(FuelingService.class); context.registerBean(ExpenseService.class);
         context.registerBean(MaintenanceReminderService.class); context.registerBean(HistoryService.class);
         context.registerBean(GoogleAccountService.class); context.registerBean(ExportService.class);
+        context.registerBean(UserNotificationService.class);
         context.refresh();
         tx = new TransactionTemplate(context.getBean(PlatformTransactionManager.class));
     }
@@ -91,6 +95,68 @@ class PostgresIntegrationTest {
         @Bean PlatformTransactionManager transactionManager(EntityManagerFactory factory) { return new JpaTransactionManager(factory); }
     }
     private <T> T bean(Class<T> type) { return context.getBean(type); }
+
+    @Test void notificationReadsArePrivateAndRetentionDependsOnReadState() {
+        User recipient = owner();
+        User other = owner();
+        var service = bean(UserNotificationService.class);
+        var repository = bean(UserNotificationRepository.class);
+        var event = new InAppNotification(recipient.getId(), InAppNotification.Type.BADGE_EARNED, 1, "Logro");
+        Instant now = Instant.now();
+        var oldRead = repository.save(new UserNotification(event, now.minus(100, ChronoUnit.DAYS)));
+        var oldUnread = repository.save(new UserNotification(event, now.minus(100, ChronoUnit.DAYS)));
+        repository.save(new UserNotification(event, now.minus(181, ChronoUnit.DAYS)));
+        service.record(event);
+
+        service.markRead(other.getEmail(), oldRead.getId());
+        service.markAllRead(other.getEmail());
+        assertEquals(4, service.getInbox(recipient.getEmail()).unreadCount());
+        assertTrue(service.getInbox(other.getEmail()).items().isEmpty());
+
+        service.markRead(recipient.getEmail(), oldRead.getId());
+        service.deleteExpired();
+        var inbox = service.getInbox(recipient.getEmail());
+        assertEquals(2, inbox.unreadCount());
+        assertEquals(2, inbox.items().size());
+        assertEquals(oldUnread.getId(), inbox.items().get(1).id());
+        service.markAllRead(recipient.getEmail());
+        assertEquals(0, service.getInbox(recipient.getEmail()).unreadCount());
+    }
+    @Test void maintenanceNotificationIsPrivateAndKeepsItsReadStateUntilTheReminderIsCompleted() {
+        User recipient = owner();
+        User visitor = owner();
+        Vehicle vehicle = vehicle(recipient);
+        var reminders = bean(MaintenanceReminderService.class);
+        var service = bean(UserNotificationService.class);
+        var reminder = reminders.save(vehicle.getId(), null,
+                new MaintenanceReminderDTO("Revisión", null, 1500, null), recipient.getEmail());
+
+        assertTrue(service.getInbox(visitor.getEmail()).items().isEmpty());
+        var first = service.getInbox(recipient.getEmail());
+        assertEquals(1, first.unreadCount());
+        var notice = first.items().get(0);
+        assertEquals(InAppNotification.Type.MAINTENANCE_DUE, notice.type());
+        assertEquals(reminder.id(), notice.referenceId());
+        assertEquals(vehicle.getId(), notice.vehicleId());
+        assertFalse(notice.overdue());
+
+        service.markRead(recipient.getEmail(), notice.id());
+        var read = service.getInbox(recipient.getEmail());
+        assertEquals(0, read.unreadCount());
+        assertEquals(List.of(notice.id()), read.items().stream().map(UserNotificationService.Notice::id).toList());
+
+        var maintenance = tx.execute(status -> {
+            var expense = new Expense();
+            expense.setVehicle(vehicle);
+            expense.setDate(LocalDate.now());
+            expense.setType(ExpenseType.maintenance);
+            expense.setCost(BigDecimal.TEN);
+            return bean(ExpenseRepository.class).save(expense);
+        });
+        reminders.complete(vehicle.getId(), reminder.id(), maintenance.getId(), recipient.getEmail());
+        assertTrue(service.getInbox(recipient.getEmail()).items().isEmpty());
+    }
+
     private User owner() {
         var dto = new UserRegisterDTO(); String name = "review" + names.incrementAndGet();
         dto.setUsername(name); dto.setEmail(name + "@example.com"); dto.setPassword("ExamplePass1");

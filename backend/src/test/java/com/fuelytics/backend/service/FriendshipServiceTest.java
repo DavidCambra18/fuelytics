@@ -19,6 +19,7 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
 import org.springframework.context.ApplicationEventPublisher;
 import com.fuelytics.backend.notification.MailNotification;
+import com.fuelytics.backend.notification.InAppNotification;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.data.domain.PageRequest;
 
@@ -83,6 +84,8 @@ class FriendshipServiceTest {
         assertEquals(FriendshipStatus.ACCEPTED, friendship.getStatus());
         assertEquals("friend", result.username());
         assertEquals("ACCEPTED", result.status());
+        verify(events).publishEvent(new InAppNotification(otherUser.getId(),
+                InAppNotification.Type.FRIEND_ACCEPTED, friendship.getId(), currentUser.getUsername()));
     }
 
     @Test
@@ -108,13 +111,19 @@ class FriendshipServiceTest {
         when(userRepository.findByUsername("friend")).thenReturn(otherUser);
         when(friendshipRepository.findBetweenUsersForUpdate(1, 2)).thenReturn(Optional.empty());
         when(friendshipRepository.save(org.mockito.ArgumentMatchers.any()))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+                .thenAnswer(invocation -> {
+                    Friendship saved = invocation.getArgument(0);
+                    ReflectionTestUtils.setField(saved, "id", 8);
+                    return saved;
+                });
 
         var result = friendshipService.sendRequest(currentUser.getEmail(), " friend ");
 
         assertEquals("PENDING", result.status());
         assertEquals("OUTGOING", result.direction());
         verify(events).publishEvent(MailNotification.friendRequest("friend@example.com", "friend", "current"));
+        verify(events).publishEvent(new InAppNotification(otherUser.getId(),
+                InAppNotification.Type.FRIEND_REQUEST, 8, currentUser.getUsername()));
         assertEquals("friend", result.username());
     }
 

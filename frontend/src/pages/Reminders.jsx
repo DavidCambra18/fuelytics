@@ -1,6 +1,6 @@
 import { getOdometerUnit } from "../utils/vehicleLabels";
 import { useEffect, useRef, useState } from "react";
-import { Link, useOutletContext } from "react-router-dom";
+import { Link, useLocation, useOutletContext } from "react-router-dom";
 import { Plus, Pencil, Link2, Unlink, Trash2 } from "lucide-react";
 import useActionGuard from "../hooks/useActionGuard";
 import useDialogAccessibility from "../hooks/useDialogAccessibility";
@@ -19,6 +19,7 @@ const money = (value) => new Intl.NumberFormat("es-ES", { style: "currency", cur
 export default function Reminders() {
   const { selectedVehicle } = useOutletContext();
   const vehicleId = selectedVehicle.id;
+  const { key: locationKey, hash } = useLocation();
   const odometerUnit = getOdometerUnit(selectedVehicle.vehicleType);
   const { guard, isActive } = useActionGuard();
   const [items, setItems] = useState([]);
@@ -27,7 +28,11 @@ export default function Reminders() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [attempt, setAttempt] = useState(0);
-  const [filter, setFilter] = useState("PENDING");
+  const [filterSelection, setFilterSelection] = useState({ value: "PENDING", locationKey });
+  const filter = hash.startsWith("#recordatorio-") && filterSelection.locationKey !== locationKey
+    ? "PENDING"
+    : filterSelection.value;
+  const setFilter = (value) => setFilterSelection({ value, locationKey });
   const [mode, setMode] = useState(null);
   const [selected, setSelected] = useState(null);
   const [form, setForm] = useState(blank);
@@ -132,12 +137,12 @@ export default function Reminders() {
     </header>
     {notice ? <p ref={noticeRef} role="status" tabIndex={-1} className="fl-supporting mb-5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--ring)]">{notice}</p> : null}
     {error ? <div className="mb-5"><p role="alert" className="fl-feedback-error">{error}</p><Button ref={retryButtonRef} variant="outline" className="mt-3" onClick={() => { retrying.current = true; setAttempt((current) => current + 1); }} disabled={saving || loading}>Reintentar</Button></div> : null}
-    {loading ? <p role="status" className="fl-supporting py-8">Cargando recordatorios...</p> : error && !items.length ? null : <>
+    {loading ? <p role="status" aria-busy="true" className="fl-supporting py-8">Cargando recordatorios...</p> : error && !items.length ? null : <>
       <div className="mb-6 flex flex-wrap gap-2" role="group" aria-label="Estado de los recordatorios">
         {[["PENDING", `Pendientes (${pendingCount})`], ["COMPLETED", `Realizados (${items.length - pendingCount})`], ["ALL", "Todos"]].map(([value, label]) => <Button key={value} variant={filter === value ? "secondary" : "ghost"} aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</Button>)}
       </div>
       {!shown.length ? <p role="status" className="fl-supporting py-8">No hay recordatorios en este estado.</p> : <div className="divide-y divide-border">
-        {shown.map((reminder) => <article key={reminder.id} className="space-y-4 py-6 first:pt-0">
+        {shown.map((reminder) => <article key={reminder.id} id={`recordatorio-${reminder.id}`} className="scroll-mt-4 space-y-4 py-6 first:pt-0">
           <div className="flex flex-wrap items-start justify-between gap-3"><h3 className="min-w-0 break-words text-lg font-semibold">{reminder.title}</h3><span className={`text-sm font-medium ${reminder.status === "COMPLETED" ? "text-primary" : reminder.urgency === "CRITICAL" ? "text-rose-300" : reminder.urgency === "WARNING" ? "text-amber-200" : "text-muted-foreground"}`}>{reminder.status === "COMPLETED" ? "Realizado" : reminder.urgency === "CRITICAL" ? "Urgente" : reminder.urgency === "WARNING" ? "Próximo" : "Programado"}</span></div>
           {reminder.notes ? <p className="fl-supporting whitespace-pre-wrap break-words">{reminder.notes}</p> : null}
           <dl className="grid gap-3 text-sm sm:grid-cols-2"><div><dt className="text-muted-foreground">Odómetro previsto</dt><dd className="mt-1 tabular-nums">{reminder.targetOdometer == null ? `Sin límite por ${odometerUnit}` : `${reminder.targetOdometer.toLocaleString("es-ES")} ${odometerUnit}`}</dd></div><div><dt className="text-muted-foreground">Fecha prevista</dt><dd className="mt-1">{date(reminder.targetDate)}</dd></div></dl>

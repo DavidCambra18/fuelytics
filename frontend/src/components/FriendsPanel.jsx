@@ -203,7 +203,7 @@ export default function FriendsPanel({ onNotify }) {
 
   if (loading) {
     return (
-      <Surface as="section" role="status" aria-live="polite" className="fl-surface fl-workspace fl-community-state">
+      <Surface as="section" role="status" aria-live="polite" aria-busy="true" className="fl-surface fl-workspace fl-community-state">
         <Loader2 className="mr-2 h-5 w-5 animate-spin text-primary" />
         Cargando amistades...
       </Surface>
@@ -354,7 +354,7 @@ export default function FriendsPanel({ onNotify }) {
           </div>
           <div className="mt-4 space-y-2">
             {overview.incomingRequests.map((request) => (
-              <article key={request.friendshipId} className="fl-friend-row">
+              <article key={request.friendshipId} id={`solicitud-${request.friendshipId}`} className="fl-friend-row scroll-mt-4">
                 <UserIdentity user={request} />
                 <div className="flex gap-2">
                   <Button

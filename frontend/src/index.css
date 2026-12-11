@@ -214,7 +214,7 @@ body {
     bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
     left: 0.75rem;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 0.25rem;
     border: 1px solid rgba(148, 163, 184, 0.15);
     border-radius: 1.5rem;
@@ -412,6 +412,7 @@ body {
 
     .app-shell[data-sidebar="collapsed"] .app-sidebar-brand,
     .app-shell[data-sidebar="collapsed"] .app-sidebar-navigation .app-nav-link,
+    .app-shell[data-sidebar="collapsed"] .app-notification-trigger,
     .app-shell[data-sidebar="collapsed"] .app-sidebar-toggle,
     .app-shell[data-sidebar="collapsed"] .app-profile-trigger {
       justify-content: center;

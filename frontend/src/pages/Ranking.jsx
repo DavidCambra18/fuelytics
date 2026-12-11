@@ -127,7 +127,7 @@ export default function Ranking() {
       <div className="section-shell space-y-6">
         <Surface as="header" className="fl-workspace">
           <h1 className="fl-page-title">Clasificación</h1>
-          <p className="fl-supporting mt-3">Compara los vehículos más eficientes en L/100km.</p>
+          <p className="fl-supporting mt-3">Compara el consumo en L/100 km de los vehículos que usan combustible líquido.</p>
           <div className="fl-community-switch mt-6" role="group" aria-label="Ámbito de la clasificación">
             <Button type="button" variant={activeTab === "global" ? "secondary" : "ghost"}
               className={activeTab === "global" ? "bg-accent text-accent-foreground" : "text-muted-foreground"}

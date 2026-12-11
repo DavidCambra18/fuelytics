@@ -29,7 +29,7 @@ public class VehicleDTO {
     @Positive(message = "La potencia debe ser mayor que cero")
     private int power;
     @PositiveOrZero(message = "La cilindrada no puede ser negativa")
-    private int cc;
+    private Integer cc;
     @Min(value = 1886, message = "El año no es válido")
     @Max(value = 2100, message = "El año no es válido")
     private int year;
@@ -88,11 +88,11 @@ public class VehicleDTO {
         this.power = power;
     }
 
-    public int getCc() {
+    public Integer getCc() {
         return cc;
     }
 
-    public void setCc(int cc) {
+    public void setCc(Integer cc) {
         this.cc = cc;
     }
 

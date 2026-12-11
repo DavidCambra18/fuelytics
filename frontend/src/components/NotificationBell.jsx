@@ -1,0 +1,176 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { Bell, Trophy, UserPlus, Users, Wrench, X } from "lucide-react";
+import useDialogAccessibility from "../hooks/useDialogAccessibility";
+import { apiJson } from "../services/api";
+import ViewportPortal from "./ViewportPortal";
+
+const endpoint = "/api/notifications";
+const dateFormat = new Intl.DateTimeFormat("es-ES", { dateStyle: "short", timeStyle: "short" });
+const display = {
+  BADGE_EARNED: {
+    Icon: Trophy,
+    message: ({ label }) => `Has desbloqueado el logro «${label}»`,
+    destination: () => "/my-profile#logros",
+  },
+  FRIEND_REQUEST: {
+    Icon: UserPlus,
+    message: ({ label }) => `${label} te ha enviado una solicitud de amistad`,
+    destination: ({ referenceId }) => `/friends#solicitud-${referenceId}`,
+  },
+  FRIEND_ACCEPTED: {
+    Icon: Users,
+    message: ({ label }) => `${label} ha aceptado tu solicitud de amistad`,
+    destination: ({ label }) => `/users/${encodeURIComponent(label)}`,
+  },
+  MAINTENANCE_DUE: {
+    Icon: Wrench,
+    message: ({ label, overdue }) => overdue ? `Mantenimiento vencido: ${label}` : `Próximo mantenimiento: ${label}`,
+    destination: ({ vehicleId, referenceId }) => `/vehicles/${vehicleId}/reminders#recordatorio-${referenceId}`,
+  },
+};
+
+export default function NotificationBell({ mobile, expanded }) {
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [inbox, setInbox] = useState(null);
+  const [loadError, setLoadError] = useState(false);
+  const [actionError, setActionError] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const request = useRef(null);
+  const { dialogRef, titleId, close } = useDialogAccessibility(open, () => setOpen(false));
+  const unreadCount = inbox?.unreadCount ?? 0;
+
+  const refresh = useCallback(async () => {
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    try {
+      const data = await apiJson(endpoint, { signal: controller.signal });
+      if (!controller.signal.aborted) {
+        setInbox(data);
+        setLoadError(false);
+      }
+    } catch {
+      if (!controller.signal.aborted) setLoadError(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    const refreshVisible = () => {
+      if (document.visibilityState === "visible") void refresh();
+    };
+    refreshVisible();
+    const timer = window.setInterval(refreshVisible, 60_000);
+    document.addEventListener("visibilitychange", refreshVisible);
+    return () => {
+      request.current?.abort();
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refreshVisible);
+    };
+  }, [refresh]);
+
+  async function markRead(path, destination) {
+    setSaving(true);
+    setActionError(false);
+    try {
+      await apiJson(path, { method: "PUT" });
+      await refresh();
+      if (destination) {
+        setOpen(false);
+        navigate(destination);
+      }
+    } catch {
+      setActionError(true);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        className={mobile ? "app-mobile-link" : "app-nav-link app-notification-trigger w-full"}
+        aria-label={unreadCount ? `Notificaciones, ${unreadCount} sin leer` : "Notificaciones"}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        title="Notificaciones"
+        onClick={() => {
+          setOpen(true);
+          setActionError(false);
+          void refresh();
+        }}
+      >
+        <span className="relative shrink-0">
+          <Bell className="h-5 w-5" aria-hidden="true" />
+          {unreadCount > 0 && (
+            <span aria-hidden="true" className="absolute -right-2 -top-2 min-w-4 rounded-full bg-teal-300 px-1 text-center text-[10px] font-bold leading-4 text-slate-950">
+              {unreadCount > 99 ? "99+" : unreadCount}
+            </span>
+          )}
+        </span>
+        {mobile ? <span>Avisos</span> : expanded ? <span>Notificaciones</span> : null}
+      </button>
+
+      {open && (
+        <ViewportPortal>
+          <div className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-950/70 p-3 sm:items-center"
+            onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}>
+            <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
+              className="flex max-h-[85dvh] w-full max-w-md flex-col rounded-3xl border border-white/10 bg-popover text-foreground shadow-xl">
+              <header className="flex items-center justify-between gap-3 px-5 pt-4">
+                <h2 id={titleId} className="text-xl font-semibold">Notificaciones</h2>
+                <button type="button" onClick={close} aria-label="Cerrar notificaciones"
+                  className="grid h-11 w-11 place-items-center rounded-full border border-white/10">
+                  <X className="h-5 w-5" aria-hidden="true" />
+                </button>
+              </header>
+              {unreadCount > 0 && (
+                <button type="button" disabled={saving} onClick={() => void markRead(`${endpoint}/read`)}
+                  className="mx-5 mb-2 self-start rounded-md text-sm font-medium text-teal-300 hover:underline disabled:opacity-60">
+                  Marcar todas como leídas
+                </button>
+              )}
+              {loadError && <p role="status" className="px-5 py-3 text-sm text-muted-foreground">No se han podido cargar los avisos. <button type="button" onClick={refresh} className="text-teal-300 underline">Reintentar</button></p>}
+              {actionError && <p role="alert" className="px-5 py-3 text-sm text-rose-200">No se ha podido marcar el aviso como leído. Inténtalo de nuevo.</p>}
+              {!inbox && !loadError && <p role="status" className="px-5 py-5 text-sm text-muted-foreground">Cargando avisos…</p>}
+              {inbox?.items.length === 0 && <p className="px-5 py-5 text-sm text-muted-foreground">Todavía no tienes notificaciones.</p>}
+              <ul className="min-h-0 space-y-1 overflow-y-auto p-3">
+                {inbox?.items.map((notice) => {
+                  const kind = display[notice.type];
+                  if (!kind) return null;
+                  const { Icon, message, destination } = kind;
+                  return (
+                    <li key={notice.id}>
+                      <button type="button" disabled={saving}
+                        onClick={() => {
+                          const path = destination(notice);
+                          if (notice.readAt) {
+                            setOpen(false);
+                            navigate(path);
+                          } else {
+                            void markRead(`${endpoint}/${notice.id}/read`, path);
+                          }
+                        }}
+                        className={`flex w-full items-start gap-3 rounded-xl px-3 py-3 text-left hover:bg-white/10 ${notice.readAt ? "" : "bg-teal-400/10"}`}>
+                        <Icon className="mt-0.5 h-5 w-5 shrink-0 text-teal-300" aria-hidden="true" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block break-words text-sm">{message(notice)}</span>
+                          <time dateTime={notice.createdAt} className="mt-1 block text-xs text-muted-foreground">
+                            {dateFormat.format(new Date(notice.createdAt))}
+                          </time>
+                        </span>
+                        {!notice.readAt && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-teal-300"><span className="sr-only">Sin leer</span></span>}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          </div>
+        </ViewportPortal>
+      )}
+    </>
+  );
+}

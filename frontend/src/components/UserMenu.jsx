@@ -7,6 +7,7 @@ import useDialogAccessibility from "../hooks/useDialogAccessibility";
 import useOverlayMotion from "../hooks/useOverlayMotion";
 import ViewportPortal from "./ViewportPortal";
 import ProjectLinks from "./ProjectLinks";
+import NotificationBell from "./NotificationBell";
 
 const NAVIGATION = [
   { to: "/dashboard", label: "Garaje", tour: "garage", icon: Warehouse, matches: (path) => path === "/dashboard" || path.startsWith("/vehicles/") },
@@ -34,7 +35,7 @@ function NavigationLink({ item, pathname, onNavigate, compact = false }) {
   );
 }
 
-export default function UserMenu({ expanded, onToggleSidebar }) {
+export default function UserMenu({ mobile, expanded, onToggleSidebar }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { username, clearAuth } = useAuth();
@@ -129,7 +130,10 @@ export default function UserMenu({ expanded, onToggleSidebar }) {
             {expanded ? <span>Contraer menú</span> : null}
           </button>
 
-          <div ref={profileRef} className="relative mt-3 border-t border-white/[0.07] pt-3">
+          <div className="mt-3 border-t border-white/[0.07] pt-3">
+            {!mobile && <NotificationBell key={username} expanded={expanded} />}
+          </div>
+          <div ref={profileRef} className="relative">
             <button ref={profileButtonRef} data-tour="account" type="button" onClick={() => { if (!profileOpen) setProfileOpen(true); else if (isProfileClosing()) reopenProfile(); else closeProfile(); }} aria-label="Menú de usuario" aria-expanded={profileOpen} aria-controls={profileOpen ? "profile-options" : undefined} data-current={ACCOUNT_LINKS.some((item) => isCurrent(item, pathname)) || undefined} title={expanded ? undefined : username || "Mi cuenta"} className="app-profile-trigger">
               <span className="app-profile-avatar">{initial}</span>
               {expanded ? <><span className="min-w-0 flex-1 text-left"><span className="block truncate text-sm font-semibold text-slate-100">{username || "Usuario"}</span><span className="mt-0.5 block truncate text-xs text-muted-foreground">{fullName || "Mi cuenta"}</span></span><ChevronUp className={`h-4 w-4 shrink-0 text-muted-foreground transition ${profileOpen ? "rotate-180" : ""}`} aria-hidden="true" /></> : null}
@@ -152,6 +156,7 @@ export default function UserMenu({ expanded, onToggleSidebar }) {
           const Icon = item.icon;
           return <Link key={item.to} data-tour={item.tour} to={item.to} onClick={closeNavigation} aria-current={isCurrent(item, pathname) ? "page" : undefined} className="app-mobile-link"><Icon className="h-5 w-5" aria-hidden="true" /><span>{item.label}</span></Link>;
         })}
+        {mobile && <NotificationBell key={username} mobile />}
         <button type="button" data-tour="mobile-more" onClick={() => setMobileOpen(true)} aria-expanded={mobileOpen} aria-controls={mobileOpen ? "mobile-more" : undefined} className={`app-mobile-link ${MORE_LINKS.some((item) => isCurrent(item, pathname)) ? "is-current" : ""}`}><MoreHorizontal className="h-5 w-5" aria-hidden="true" /><span>Más</span></button>
       </nav>
 

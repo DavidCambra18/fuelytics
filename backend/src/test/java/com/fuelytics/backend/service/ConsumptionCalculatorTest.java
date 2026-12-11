@@ -38,6 +38,22 @@ class ConsumptionCalculatorTest {
     }
 
     @Test
+    void includesPartialElectricChargesOnceTheCycleCloses() {
+        Vehicle vehicle = vehicle(VehicleEnergyType.electric, VehicleType.car);
+        var charges = List.of(
+                entry(1, "2026-01-01", RefuelingType.initial, FuelType.electricity, "0", "40", "10"),
+                entry(2, "2026-01-03", RefuelingType.partial, FuelType.electricity, "100", "12", "3"),
+                entry(3, "2026-01-06", RefuelingType.complete, FuelType.electricity, "200", "36", "9"));
+
+        assertEquals(0, calculator.calculate(charges.subList(0, 2), vehicle).verifiedCycles());
+        var summary = calculator.calculate(charges, vehicle);
+        assertEquals(ConsumptionCalculator.Measurement.ELECTRICITY, summary.measurement());
+        assertEquals(1, summary.verifiedCycles());
+        assertEquals(new BigDecimal("16.00"), summary.averageConsumption());
+        assertEquals(new BigDecimal("0.250"), summary.averageUnitPrice());
+    }
+
+    @Test
     void separatesElectricityFromLiquidFuelInPlugInVehicles() {
         Vehicle vehicle = vehicle(VehicleEnergyType.plug_in_hybrid_gasoline, VehicleType.car);
 
