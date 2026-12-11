@@ -46,7 +46,7 @@ public class GasStationService {
             new CachedStations(List.of(), Instant.EPOCH, false, ""));
 
     public GasStationService(
-            @Value("${app.gas-stations.source-url:https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/EstacionesTerrestres/}") String sourceUrl,
+            @Value("${app.gas-stations.source-url:https://energia.serviciosmin.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/EstacionesTerrestres/}") String sourceUrl,
             @Value("${app.gas-stations.radius-km:15}") double defaultRadiusKm) {
         this.sourceUrl = sourceUrl;
         this.defaultRadiusKm = defaultRadiusKm;
