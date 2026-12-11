@@ -41,19 +41,23 @@ public class GasStationService {
     private static final Duration RETRY_DELAY = Duration.ofSeconds(2);
     private final HttpClient httpClient;
     private final String sourceUrl;
+    private final Duration requestTimeout;
     private final double defaultRadiusKm;
     private final AtomicReference<CachedStations> cache = new AtomicReference<>(
             new CachedStations(List.of(), Instant.EPOCH, false, ""));
 
     public GasStationService(
             @Value("${app.gas-stations.source-url:https://energia.serviciosmin.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/EstacionesTerrestres/}") String sourceUrl,
-            @Value("${app.gas-stations.radius-km:15}") double defaultRadiusKm) {
+            @Value("${app.gas-stations.radius-km:15}") double defaultRadiusKm,
+            @Value("${app.gas-stations.connect-timeout-seconds:40}") long connectTimeoutSeconds,
+            @Value("${app.gas-stations.request-timeout-seconds:75}") long requestTimeoutSeconds) {
         this.sourceUrl = sourceUrl;
         this.defaultRadiusKm = defaultRadiusKm;
+        this.requestTimeout = Duration.ofSeconds(requestTimeoutSeconds);
         SSLParameters sslParameters = new SSLParameters();
         sslParameters.setProtocols(new String[] { "TLSv1.2" });
         this.httpClient = HttpClient.newBuilder()
-                .connectTimeout(Duration.ofSeconds(10))
+                .connectTimeout(Duration.ofSeconds(connectTimeoutSeconds))
                 .followRedirects(HttpClient.Redirect.NORMAL)
                 .version(HttpClient.Version.HTTP_1_1)
                 .sslParameters(sslParameters)
@@ -135,7 +139,7 @@ public class GasStationService {
 
     private List<GasStationRecord> fetchStations() throws IOException, InterruptedException {
         HttpRequest request = HttpRequest.newBuilder(URI.create(sourceUrl))
-                .timeout(Duration.ofSeconds(45))
+                .timeout(requestTimeout)
                 .GET()
                 .header("Accept", "application/json")
                 .header("User-Agent", "Fuelytics/1.0")
