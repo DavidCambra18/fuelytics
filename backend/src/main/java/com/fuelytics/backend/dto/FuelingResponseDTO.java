@@ -28,6 +28,8 @@ public class FuelingResponseDTO {
     private Boolean heating;
     private BigDecimal boardConsumption;
     private Integer averageSpeed;
+
+    private Integer drivingMinutes;
     private String notes;
 
     public Integer getId() {
@@ -172,6 +174,14 @@ public class FuelingResponseDTO {
 
     public void setBoardConsumption(BigDecimal boardConsumption) {
         this.boardConsumption = boardConsumption;
+    }
+
+    public Integer getDrivingMinutes() {
+        return drivingMinutes;
+    }
+
+    public void setDrivingMinutes(Integer drivingMinutes) {
+        this.drivingMinutes = drivingMinutes;
     }
 
     public Integer getAverageSpeed() {

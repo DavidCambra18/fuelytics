@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildFuelingRows, summarizeConsumption } from "../src/utils/consumption.js";
-import { buildStatisticsSeries, selectStatisticsPoints, monthlyConsumption, spendingBreakdown } from "../src/utils/statistics.js";
+import { summarizeTrips, formatDrivingTime, buildStatisticsSeries, selectStatisticsPoints, monthlyConsumption, spendingBreakdown } from "../src/utils/statistics.js";
 
 const vehicle = { vehicleType: "car", vehicleEnergyType: "diesel" };
 const fueling = (id, date, distance, liters, priceTotal, refueling = "complete", fuelType = "diesel") => ({ id, date, distance, liters, priceTotal, refueling, fuelType, odometer: 1000 + distance });
@@ -89,4 +89,19 @@ test("vehicle purchases and sales are excluded from spending for the month", () 
   ];
 
   assert.equal(spendingBreakdown([], expenses, { from: "2026-03-01", to: "2026-03-31" }).total, 85);
+});
+
+test("TRIP pondera por tiempo y exige ciclos completos para las tasas horarias", () => {
+  const entries = [
+    fueling(1, "2026-01-01", 0, 0, 0, "initial"),
+    { ...fueling(2, "2026-01-02", 50, 5, 8, "partial"), drivingMinutes: 60 },
+    { ...fueling(3, "2026-01-03", 200, 10, 16), drivingMinutes: 120 },
+  ];
+  const summary = () => summarizeTrips(buildFuelingRows(entries, "car"), vehicle);
+  assert.deepEqual(summary(), { minutes: 180, speed: 250 / 3, consumption: 5, cost: 8 });
+  assert.equal(formatDrivingTime(755), "12 h 35 min");
+  delete entries[1].drivingMinutes;
+  assert.deepEqual(summary(), { minutes: 120, speed: 100, consumption: null, cost: null });
+  delete entries[2].drivingMinutes;
+  assert.equal(summary().minutes, 0);
 });

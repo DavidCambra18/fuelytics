@@ -1,3 +1,4 @@
+import { formatDrivingTime } from "../utils/statistics.js";
 import { localDate } from "../utils/localDate";
 import useActionGuard from "../hooks/useActionGuard";
 import { useState } from "react";
@@ -55,6 +56,8 @@ function createInitialFormData(vehicle) {
     heating: false,
     boardConsumption: "",
     averageSpeed: "",
+    tripHours: "",
+    tripMinutes: "",
     notes: "",
   };
 }
@@ -77,6 +80,8 @@ function toFormData(fueling) {
     trailer: Boolean(fueling?.trailer),
     heating: Boolean(fueling?.heating),
     boardConsumption: fueling?.boardConsumption ?? "",
+    tripHours: fueling?.drivingMinutes ? Math.floor(fueling.drivingMinutes / 60) : "",
+    tripMinutes: fueling?.drivingMinutes ? fueling.drivingMinutes % 60 : "",
     averageSpeed: fueling?.averageSpeed ?? "",
     notes: fueling?.notes ?? "",
   };
@@ -184,6 +189,11 @@ export default function Fuelings() {
   const handleSubmit = guard(async (e) => {
     e.preventDefault();
     if (submitting) return;
+    const drivingMinutes = Number(formData.tripHours) * 60 + Number(formData.tripMinutes);
+    if (!drivingMinutes && (formData.tripHours !== "" || formData.tripMinutes !== "")) {
+      setFormError({ message: "Indica al menos un minuto de conducción o deja ambos campos vacíos.", fields: {} });
+      return;
+    }
     setSubmitting(true);
     setFormError(null);
 
@@ -206,6 +216,7 @@ export default function Fuelings() {
         trailer: formData.trailer,
         heating: formData.heating,
         boardConsumption: toNumber(formData.boardConsumption),
+        drivingMinutes: drivingMinutes || null,
         averageSpeed: toNumber(formData.averageSpeed),
         notes: formData.notes,
       };
@@ -471,6 +482,13 @@ export default function Fuelings() {
                     </div>
                   </div>
 
+                  {fueling.drivingMinutes > 0 && (
+                    <p className="fl-supporting mt-3">
+                      TRIP · {formatDrivingTime(fueling.drivingMinutes)}
+                      {distance > 0 && getOdometerUnit(selectedVehicle?.vehicleType) === "km" &&
+                        " · " + (distance * 60 / fueling.drivingMinutes).toLocaleString("es-ES", { maximumFractionDigits: 1 }) + " km/h"}
+                    </p>
+                  )}
                   <details className="fl-calculation-note">
                     <summary>Sobre este cálculo</summary>
                     {fueling.displayState === "partial" ? (
@@ -698,33 +716,50 @@ export default function Fuelings() {
                 </div>
               </div>
 
-              <div className="fl-form-grid">
-                <div>
-                  <label htmlFor="fueling-boardConsumption" className="fl-label mb-2 block">Consumo display (opcional) <span className="text-muted-foreground">({getConsumptionUnit(selectedVehicle?.vehicleType, selectedVehicle?.vehicleEnergyType)})</span></label>
-                  <Input
-                    type="number"
-                    step="0.01"
-                    {...fieldProps("boardConsumption")}
-                    name="boardConsumption"
-                    value={formData.boardConsumption}
-                    onChange={handleInputChange}
-                    className="fl-field"
-                    placeholder={getConsumptionUnit(selectedVehicle?.vehicleType, selectedVehicle?.vehicleEnergyType)}
-                  />
+              <details className="rounded-xl border p-4" open={Boolean(formData.tripHours !== "" || formData.tripMinutes !== "" || formData.boardConsumption !== "" || formData.averageSpeed !== "")}>
+                <summary className="fl-label cursor-pointer">Datos del ordenador de a bordo</summary>
+                <fieldset className="my-4">
+                  <legend className="fl-label">Tiempo de conducción (opcional)</legend>
+                  <p className="fl-supporting mb-3">Tiempo del TRIP desde {electric ? "la última recarga" : "el último repostaje"}.</p>
+                  <div className="grid grid-cols-2 gap-3">
+                    {[["tripHours", "Horas", 35791393], ["tripMinutes", "Minutos", 59]].map(([name, label, max]) => (
+                      <label key={name} className="fl-label">
+                        {label}
+                        <Input type="number" inputMode="numeric" min="0" max={max} step="1"
+                          {...fieldProps(name)} name={name} value={formData[name]}
+                          onChange={handleInputChange} className="fl-field mt-2" placeholder="00" />
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+                <div className="fl-form-grid">
+                  <div>
+                    <label htmlFor="fueling-boardConsumption" className="fl-label mb-2 block">Consumo display (opcional) <span className="text-muted-foreground">({getConsumptionUnit(selectedVehicle?.vehicleType, selectedVehicle?.vehicleEnergyType)})</span></label>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      {...fieldProps("boardConsumption")}
+                      name="boardConsumption"
+                      value={formData.boardConsumption}
+                      onChange={handleInputChange}
+                      className="fl-field"
+                      placeholder={getConsumptionUnit(selectedVehicle?.vehicleType, selectedVehicle?.vehicleEnergyType)}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="fueling-averageSpeed" className="fl-label mb-2 block">Velocidad promedio (opcional)</label>
+                    <Input
+                      type="number"
+                      {...fieldProps("averageSpeed")}
+                      name="averageSpeed"
+                      value={formData.averageSpeed}
+                      onChange={handleInputChange}
+                      className="fl-field"
+                      placeholder="km/h"
+                    />
+                  </div>
                 </div>
-                <div>
-                  <label htmlFor="fueling-averageSpeed" className="fl-label mb-2 block">Velocidad promedio (opcional)</label>
-                  <Input
-                    type="number"
-                    {...fieldProps("averageSpeed")}
-                    name="averageSpeed"
-                    value={formData.averageSpeed}
-                    onChange={handleInputChange}
-                    className="fl-field"
-                    placeholder="km/h"
-                  />
-                </div>
-              </div>
+              </details>
 
               <fieldset className="fl-driving-conditions"><legend className="fl-label mb-3">Condiciones del trayecto</legend><div className="fl-condition-grid">
                 {drivingConditionOptions.map(({ key, label, hint, Icon }) => (

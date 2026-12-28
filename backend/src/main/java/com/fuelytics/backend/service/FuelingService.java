@@ -87,6 +87,7 @@ public class FuelingService {
 
         fuelEntry.setBoardConsumption(dto.getBoardConsumption());
         fuelEntry.setAverageSpeed(dto.getAverageSpeed());
+        fuelEntry.setDrivingMinutes(dto.getDrivingMinutes());
         fuelEntry.setNotes(dto.getNotes());
 
         FuelEntry saved = fuelingRepository.save(fuelEntry);
@@ -135,6 +136,7 @@ public class FuelingService {
         fuelEntry.setHeating(dto.getHeating() != null ? dto.getHeating() : false);
         fuelEntry.setBoardConsumption(dto.getBoardConsumption());
         fuelEntry.setAverageSpeed(dto.getAverageSpeed());
+        fuelEntry.setDrivingMinutes(dto.getDrivingMinutes());
         fuelEntry.setNotes(dto.getNotes());
 
         FuelEntry saved = fuelingRepository.save(fuelEntry);
@@ -267,6 +269,7 @@ public class FuelingService {
         dto.setHeating(fuelEntry.getHeating());
         dto.setBoardConsumption(fuelEntry.getBoardConsumption());
         dto.setAverageSpeed(fuelEntry.getAverageSpeed());
+        dto.setDrivingMinutes(fuelEntry.getDrivingMinutes());
         dto.setNotes(fuelEntry.getNotes());
 
         return dto;

@@ -176,6 +176,7 @@ CREATE TABLE fuel_entries (
   trailer BOOLEAN DEFAULT FALSE,
   board_consumption DECIMAL(5,2),
   average_speed INT,
+  driving_minutes INT CHECK (driving_minutes > 0),
   notes TEXT,
 
   FOREIGN KEY (vehicle_id) REFERENCES vehicles(id) ON DELETE CASCADE

@@ -53,6 +53,9 @@ public class FuelingDTO {
     @PositiveOrZero(message = "La velocidad media no puede ser negativa")
     @Max(value = 500, message = "La velocidad media no puede superar 500")
     private Integer averageSpeed;
+
+    @jakarta.validation.constraints.Positive(message = "El tiempo de conducción debe ser positivo")
+    private Integer drivingMinutes;
     @Size(max = 5000, message = "Las notas no pueden superar 5000 caracteres")
     private String notes;
 
@@ -190,6 +193,14 @@ public class FuelingDTO {
 
     public void setBoardConsumption(BigDecimal boardConsumption) {
         this.boardConsumption = boardConsumption;
+    }
+
+    public Integer getDrivingMinutes() {
+        return drivingMinutes;
+    }
+
+    public void setDrivingMinutes(Integer drivingMinutes) {
+        this.drivingMinutes = drivingMinutes;
     }
 
     public Integer getAverageSpeed() {

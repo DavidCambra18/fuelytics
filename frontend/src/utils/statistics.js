@@ -68,3 +68,32 @@ export function spendingBreakdown(fuelings, expenses, range = {}) {
     .map(([key, cents]) => ({ key, amount: cents / 100, percentage: cents / totalCents * 100 }));
   return { total: totalCents / 100, categories };
 }
+
+export function formatDrivingTime(minutes) {
+  return Math.floor(minutes / 60) + " h " + String(minutes % 60).padStart(2, "0") + " min";
+}
+
+export function summarizeTrips(rows, vehicle, range = {}) {
+  const measurement = getVehicleMeasurement(vehicle.vehicleEnergyType);
+  let minutes = 0, distance = 0, distanceMinutes = 0;
+  let verifiedMinutes = 0, quantity = 0, cost = 0;
+  for (const row of rows) {
+    if (!isWithinDates(row.date, range.from, range.to) || !(row.drivingMinutes > 0)) continue;
+    minutes += row.drivingMinutes;
+    if (row.distance > 0 && vehicle.vehicleType !== "agricultural") {
+      distance += Number(row.distance);
+      distanceMinutes += row.drivingMinutes;
+    }
+    if (row.measurement === measurement && row.verifiedMinutes > 0) {
+      verifiedMinutes += row.verifiedMinutes;
+      quantity += row.verifiedQuantity;
+      cost += row.verifiedPrice;
+    }
+  }
+  return {
+    minutes,
+    speed: distanceMinutes ? distance * 60 / distanceMinutes : null,
+    consumption: verifiedMinutes ? quantity * 60 / verifiedMinutes : null,
+    cost: verifiedMinutes ? cost * 60 / verifiedMinutes : null,
+  };
+}

@@ -91,6 +91,9 @@ public class FuelEntry {
     @Column(name = "average_speed")
     private Integer averageSpeed;
 
+    @Column(name = "driving_minutes")
+    private Integer drivingMinutes;
+
     @Column(columnDefinition = "TEXT")
     private String notes;
 
@@ -244,6 +247,14 @@ public class FuelEntry {
 
     public void setBoardConsumption(BigDecimal boardConsumption) {
         this.boardConsumption = boardConsumption;
+    }
+
+    public Integer getDrivingMinutes() {
+        return drivingMinutes;
+    }
+
+    public void setDrivingMinutes(Integer drivingMinutes) {
+        this.drivingMinutes = drivingMinutes;
     }
 
     public Integer getAverageSpeed() {

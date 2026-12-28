@@ -50,6 +50,9 @@ export function buildFuelingRows(fuelings, vehicleType) {
       return { ...fueling, measurement, displayState: "partial", displayConsumption: null };
     }
 
+    state.minutes = fueling.drivingMinutes > 0 && state.minutes !== null
+      ? (state.minutes || 0) + fueling.drivingMinutes
+      : null;
     state.distance += distance;
     state.quantity += quantity;
     state.price += priceTotal;
@@ -61,6 +64,7 @@ export function buildFuelingRows(fuelings, vehicleType) {
         displayState: "verified",
         displayConsumption: (state.quantity / state.distance) * factor,
         displayPricePerLiter: state.quantity > 0 ? state.price / state.quantity : null,
+        verifiedMinutes: state.minutes,
         verifiedDistance: state.distance,
         verifiedQuantity: state.quantity,
         verifiedPrice: state.price,

@@ -1,3 +1,4 @@
+import { formatDrivingTime, summarizeTrips } from "../utils/statistics.js";
 import { loadRequest } from "../utils/loadRequest";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useOutletContext } from "react-router-dom";
@@ -100,6 +101,7 @@ export default function Statistics() {
   }, [expensesLoading, expensesError, selectedMetric]);
 
   const fuelingRows = useMemo(() => buildFuelingRows(fuelings, selectedVehicle.vehicleType), [fuelings, selectedVehicle.vehicleType]);
+  const trips = summarizeTrips(fuelingRows, selectedVehicle, range);
   const summary = useMemo(() => summarizeConsumption(fuelingRows, selectedVehicle), [fuelingRows, selectedVehicle]);
   const series = useMemo(() => buildStatisticsSeries(fuelingRows, selectedVehicle), [fuelingRows, selectedVehicle]);
   const years = useMemo(() => [...new Set(fuelingRows.map((row) => row.date?.slice(0, 4)).filter(Boolean))].sort().reverse(), [fuelingRows]);
@@ -220,6 +222,21 @@ export default function Statistics() {
           </section>
         </> : null}
       </Surface>
+
+      {!loading && !error && trips.minutes > 0 && (
+        <Surface as="article" className="fl-workspace">
+          <h3 className="fl-section-title">Tiempo de conducción · TRIP</h3>
+          <dl className="grid grid-cols-2 gap-4 my-4 md:grid-cols-4">
+            <div><dt className="fl-data-label">Tiempo registrado</dt><dd className="fl-data-value">{formatDrivingTime(trips.minutes)}</dd></div>
+            {trips.speed != null && <div><dt className="fl-data-label">Velocidad media</dt><dd className="fl-data-value">{number(trips.speed, 1)} km/h</dd></div>}
+            {trips.consumption != null && <>
+              <div><dt className="fl-data-label">Consumo por hora</dt><dd className="fl-data-value">{number(trips.consumption)} {quantityUnit}/h</dd></div>
+              <div><dt className="fl-data-label">Coste por hora</dt><dd className="fl-data-value">{number(trips.cost)} €/h</dd></div>
+            </>}
+          </dl>
+          <p className="fl-supporting">El consumo y el coste por hora solo incluyen ciclos verificados cerrados en el periodo con tiempo en todos los trayectos.</p>
+        </Surface>
+      )}
 
       <Surface as="article" className="fl-workspace">
         <div className="flex items-center justify-between gap-4">
