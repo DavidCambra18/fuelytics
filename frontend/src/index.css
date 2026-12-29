@@ -130,10 +130,16 @@ body {
     --app-content-bottom: calc(5.75rem + env(safe-area-inset-bottom, 0px));
   }
 
+  .fl-app-page {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 1fr auto;
+    min-height: 100dvh;
+  }
+
   .protected-page-content {
     position: relative;
     z-index: 0;
-    min-height: 100dvh;
     min-width: 0;
     margin-left: var(--app-sidebar-width);
     padding-top: var(--app-content-top);
@@ -300,7 +306,7 @@ body {
     .app-shell {
       --app-sidebar-width: 5rem;
       --app-content-top: calc(1.5rem + env(safe-area-inset-top, 0px));
-      --app-content-bottom: 1.5rem;
+      --app-content-bottom: env(safe-area-inset-bottom, 0px);
     }
 
     .app-shell[data-sidebar="expanded"] {
@@ -421,10 +427,6 @@ body {
   }
 
   @media (min-width: 1024px) {
-    .app-shell .gas-stations-main {
-      height: calc(100dvh - var(--app-content-top) - var(--app-content-bottom));
-    }
-
     .app-shell .gas-stations-controls {
       grid-template-columns: minmax(160px, 0.8fr) minmax(0, 1.2fr) auto;
     }

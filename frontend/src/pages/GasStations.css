@@ -51,8 +51,9 @@
   .fuelytics-station-popup .station-popup-route:hover { color:var(--primary-foreground); }
 }
 @media (min-width:1024px) {
-  .fl-gas-main { height:100dvh; }
-  .app-shell .fl-gas-main { height:calc(100dvh - var(--app-content-top) - var(--app-content-bottom)); padding-bottom:0; }
+  /* Let the footer take its natural height and keep the station list scrollable. */
+  .fl-app-page:has(.fl-gas-page) { height:100dvh; grid-template-rows:minmax(35rem,1fr) auto; }
+  .fl-gas-page, .fl-gas-main { height:100%; }
 }
 @media (max-width:1023px) {
   .fl-gas-main { padding:16px; }

@@ -103,7 +103,7 @@ export default function PublicProfile() {
   }
 
   return (
-    <div className="public-app-page fl-public-page fl-profile-page min-h-screen text-foreground">
+    <div className="public-app-page fl-public-page fl-profile-page text-foreground">
       <main className="pb-10 pt-6 lg:pb-16">
         <div className="section-shell">
           <div className="mx-auto max-w-5xl">
