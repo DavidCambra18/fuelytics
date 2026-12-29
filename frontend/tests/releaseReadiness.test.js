@@ -7,7 +7,7 @@ import { localDate } from "../src/utils/localDate.js";
 import { tripEstimate } from "../src/utils/tripEstimate.js";
 import { getPageNumbers } from "../src/utils/pagination.js";
 import { getQuantityUnit, getOdometerUnit } from "../src/utils/vehicleLabels.js";
-import { retireLegacyAuth, observeSession, sessionIdentity } from "../src/utils/authStorage.js";
+import { retireLegacyAuth, observeSession, scheduleSessionCheck, sessionIdentity } from "../src/utils/authStorage.js";
 
 function storage() {
   const values = new Map();
@@ -95,6 +95,23 @@ test("la API usa cookies, exige la cabecera web y descarta respuestas antiguas",
 test("los cambios de cuenta reinician el contexto privado, los de nombre no", () => {
   assert.equal(sessionIdentity({userId: 1}), sessionIdentity({userId: 1, username: "otro"}));
   assert.notEqual(sessionIdentity({userId: 1}), sessionIdentity({userId: 2}));
+});
+
+test("una sesión de 30 días se vuelve a consultar sin desbordar el temporizador", (t) => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
+  const duration = 30 * 86_400_000;
+  let checks = 0;
+  const cancel = scheduleSessionCheck(globalThis, Date.now() + duration, () => checks++);
+  t.mock.timers.tick(2_147_483_647);
+  assert.equal(checks, 0);
+  t.mock.timers.tick(duration - 2_147_483_647);
+  assert.equal(checks, 1);
+  cancel();
+  const stop = scheduleSessionCheck(globalThis, Date.now() + duration, () => checks++);
+  t.mock.timers.tick(2_147_483_647);
+  stop();
+  t.mock.timers.tick(duration);
+  assert.equal(checks, 1);
 });
 
 test("el arranque retira tokens antiguos y conserva las preferencias", () => {

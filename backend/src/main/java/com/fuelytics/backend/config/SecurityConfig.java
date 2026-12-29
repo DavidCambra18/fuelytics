@@ -85,7 +85,8 @@ public class SecurityConfig {
                 "DELETE",
                 "OPTIONS"));
 
-        appConfig.setAllowedHeaders(List.of("Content-Type", "Authorization", "X-Fuelytics", "X-Fuelytics-User"));
+        appConfig.setAllowedHeaders(List.of("Content-Type", "Authorization", "X-Fuelytics", "X-Fuelytics-User",
+                "X-Fuelytics-Remember"));
 
         appConfig.setExposedHeaders(List.of("Content-Disposition"));
         appConfig.setAllowCredentials(true);

@@ -41,7 +41,7 @@ public class UserController {
     @DeleteMapping("/session")
     public ResponseEntity<Void> logout(HttpServletRequest request) {
         if (!sessions.accepts(request)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        return ResponseEntity.noContent().header("Set-Cookie", sessions.cookie("", 0).toString()).build();
+        return ResponseEntity.noContent().header("Set-Cookie", sessions.logout(request).toString()).build();
     }
 
     @PostMapping("/register")

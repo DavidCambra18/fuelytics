@@ -68,9 +68,13 @@ Abre **http://localhost:5173**. La API estará en **http://localhost:8080**; su 
 
 ### Sesiones y privacidad
 
-Despliega primero la API y después el frontend. La web retira las credenciales antiguas de `localStorage` y requiere un nuevo inicio de sesión. El navegador recibe una cookie HttpOnly y consulta `GET /api/users/session` al abrir la aplicación. El cierre de sesión elimina la cookie del navegador. Los clientes existentes que utilizan tokens Bearer siguen siendo compatibles.
+Si la base ya existe, ejecuta [la migración de sesiones](database/migrations/2026-12-29-browser-sessions.sql) antes de desplegar la API. Las bases nuevas ya incluyen la tabla en `schema.sql`. A continuación, despliega la API y el frontend. Las sesiones web del sistema anterior requieren iniciar sesión una vez más.
 
-Configura `FRONTEND_URL` con el origen exacto del frontend, sin rutas ni comodines. Las solicitudes con cookie requieren la cabecera `X-Fuelytics: web` y las operaciones autenticadas de la interfaz indican la cuenta activa mediante `X-Fuelytics-User`. El servidor comprueba la identidad a partir de la cookie firmada. Para desarrollo HTTP utiliza localhost o 127.0.0.1 de forma coherente en ambos servicios.
+Por defecto, el navegador recibe una cookie de sesión sin fecha de caducidad. Si se marca «Mantener mi sesión iniciada», el frontend envía `X-Fuelytics-Remember: true` y la cookie puede durar hasta 30 días. Con ambos métodos de acceso, el servidor fija un límite de 30 días desde el inicio de sesión (`WEB_SESSION_MAX_DAYS`) y de 14 días sin actividad (`WEB_SESSION_IDLE_DAYS`). Las consultas de sesión y el sondeo de avisos no prolongan ese plazo. Si cambias estos valores, actualiza también los plazos que se muestran en el frontend. Los clientes de API que usan tokens Bearer conservan su propio límite de una hora por defecto (`JWT_EXPIRATION_MS`).
+
+El navegador guarda una cookie HttpOnly y consulta `GET /api/users/session` al abrir la aplicación. PostgreSQL guarda únicamente el hash del identificador de sesión. Al cerrar sesión, el servidor revoca la sesión de ese navegador y elimina su cookie. Al borrar una cuenta se revocan todas sus sesiones web. Si utilizas un dispositivo compartido, cierra sesión al terminar.
+
+Configura `FRONTEND_URL` con el origen exacto del frontend, sin rutas ni comodines. Las solicitudes con cookie requieren la cabecera `X-Fuelytics: web` y las operaciones autenticadas de la interfaz indican la cuenta activa mediante `X-Fuelytics-User`. El servidor comprueba la identidad en la base de datos. Para desarrollo HTTP utiliza localhost o 127.0.0.1 de forma coherente en ambos servicios.
 
 En producción utiliza HTTPS en los dos servicios. Se recomienda que compartan el dominio principal, por ejemplo, mediante un subdominio para la API. La cookie de producción usa Secure, SameSite=None y Partitioned. Si el navegador bloquea las cookies entre sitios y no admite particionamiento, utiliza un despliegue bajo el mismo sitio. Comprueba el acceso por contraseña y con Google, la recarga de la página y el cierre en otra pestaña después de desplegar.
 

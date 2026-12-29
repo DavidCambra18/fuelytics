@@ -52,29 +52,39 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             return;
         }
 
-        var session = jwtService.verifySession(token);
-        User user = session == null ? null : userRepository.findByEmail(session.email());
-        if (user == null || !session.userId().equals(user.getId())) {
-            // An expired cookie must not prevent anonymous visits to public pages.
-            if (!bearer && expected == null) filterChain.doFilter(request, response);
-            else response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-            return;
-        }
-
-        if (!bearer) {
-            if (expected != null && !expected.equals(user.getId().toString())) {
+        String email;
+        if (bearer) {
+            var session = jwtService.verifySession(token);
+            User user = session == null ? null : userRepository.findByEmail(session.email());
+            if (user == null || !session.userId().equals(user.getId())) {
                 response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
                 return;
             }
-            if (path.equals("/api/users/session")) {
-                request.setAttribute(BrowserSession.ATTRIBUTE,
-                        new BrowserSession.Identity(user.getId(), user.getUsername(), session.expiresAt()));
+            email = session.email();
+        } else {
+            boolean checking = path.equals("/api/users/session");
+            boolean polling = path.equals("/api/notifications") && "GET".equals(request.getMethod());
+            var session = sessions.resolve(token, !checking && !polling);
+            if (session == null) {
+                // An expired cookie must not prevent anonymous visits to public pages.
+                if (expected == null) filterChain.doFilter(request, response);
+                else response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                return;
             }
+            if (expected != null && !expected.equals(session.userId().toString())) {
+                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                return;
+            }
+            if (checking) {
+                request.setAttribute(BrowserSession.ATTRIBUTE,
+                        new BrowserSession.Identity(session.userId(), session.username(), session.expiresAt()));
+            }
+            email = session.email();
         }
 
         UsernamePasswordAuthenticationToken auth =
                 new UsernamePasswordAuthenticationToken(
-                        session.email(),
+                        email,
                         null,
                         Collections.emptyList()
                 );

@@ -35,8 +35,7 @@ public class BrowserLoginAdvice implements ResponseBodyAdvice<Object> {
         if (body instanceof Map<?, ?> data && data.get("token") instanceof String token) {
             var session = jwt.verifySession(token);
             if (session == null) throw new IllegalStateException("No se pudo iniciar la sesión");
-            long seconds = Math.max(1, (session.expiresAt() - System.currentTimeMillis() + 999) / 1000);
-            response.getHeaders().add(HttpHeaders.SET_COOKIE, sessions.cookie(token, seconds).toString());
+            response.getHeaders().add(HttpHeaders.SET_COOKIE, sessions.login(servlet.getServletRequest(), session.userId()).toString());
             response.getHeaders().setCacheControl("no-store");
             return Map.of("username", data.get("username"));
         }

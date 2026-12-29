@@ -1,5 +1,9 @@
 import { API_BASE } from "../config/api";
 
+export function loginHeaders(remember) {
+  return remember ? { "X-Fuelytics-Remember": "true" } : {};
+}
+
 function normalizeBaseUrl(baseUrl) {
 	return (baseUrl || "").replace(/\/$/, "");
 }

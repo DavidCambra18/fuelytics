@@ -21,3 +21,18 @@ export function observeSession(target, refresh) {
 export function sessionIdentity(session) {
   return session?.userId ?? "anonymous";
 }
+
+export function scheduleSessionCheck(target, expiresAt, refresh) {
+  let timer;
+  const check = () => {
+    const remaining = expiresAt - Date.now();
+    if (remaining <= 0) {
+      refresh();
+      return;
+    }
+    // Browser timers are limited to a signed 32-bit delay.
+    timer = target.setTimeout(check, Math.min(remaining, 2_147_483_647));
+  };
+  check();
+  return () => target.clearTimeout(timer);
+}

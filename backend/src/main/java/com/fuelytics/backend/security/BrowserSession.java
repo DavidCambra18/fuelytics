@@ -12,8 +12,10 @@ public class BrowserSession {
     private final boolean secure;
     private final String origin;
     private final String name;
+    private final BrowserSessionStore store;
 
-    public BrowserSession(@Value("${app.cors.allowed-origin}") String frontend) {
+    public BrowserSession(@Value("${app.cors.allowed-origin}") String frontend, BrowserSessionStore store) {
+        this.store = store;
         origin = frontend.replaceAll("/+$", "");
         secure = !origin.matches("http://(localhost|127[.]0[.]0[.]1)(:[0-9]+)?");
         name = secure ? "__Host-fuelytics" : "fuelytics-local";
@@ -29,6 +31,20 @@ public class BrowserSession {
         if (!accepts(request) || request.getCookies() == null) return null;
         return Arrays.stream(request.getCookies()).filter(c -> name.equals(c.getName()))
                 .map(jakarta.servlet.http.Cookie::getValue).findFirst().orElse(null);
+    }
+
+    public ResponseCookie login(HttpServletRequest request, Integer userId) {
+        boolean remember = "true".equals(request.getHeader("X-Fuelytics-Remember"));
+        return cookie(store.issue(userId, read(request)), remember ? store.cookieSeconds() : -1);
+    }
+
+    public BrowserSessionStore.Session resolve(String token, boolean recordActivity) {
+        return store.find(token, recordActivity);
+    }
+
+    public ResponseCookie logout(HttpServletRequest request) {
+        store.revoke(read(request));
+        return cookie("", 0);
     }
 
     public ResponseCookie cookie(String token, long seconds) {

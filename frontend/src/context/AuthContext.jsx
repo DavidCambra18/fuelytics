@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { observeSession, retireLegacyAuth, signalSessionChange } from "../utils/authStorage";
+import { observeSession, retireLegacyAuth, scheduleSessionCheck, signalSessionChange } from "../utils/authStorage";
 import { apiJson, bindSession } from "../services/api";
 import { AuthContext, hasSession } from "./auth";
 
@@ -56,9 +56,9 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     if (!session) return;
-    const timer = window.setTimeout(() => apply(null), Math.max(session.expiresAt - Date.now(), 0));
-    return () => window.clearTimeout(timer);
-  }, [session, apply]);
+    // Activity in this tab or another tab may have extended the idle deadline.
+    return scheduleSessionCheck(window, session.expiresAt, () => void refresh());
+  }, [session, refresh]);
 
   const value = useMemo(() => ({
     session, ready, username: session?.username || "", rename, refresh, clearAuth,
