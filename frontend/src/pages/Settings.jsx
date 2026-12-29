@@ -1,6 +1,7 @@
 import useActionGuard from "../hooks/useActionGuard";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { LEGAL_PAGES } from "../config/legal";
 import { useAuth } from "../context/auth";
 import { apiFetch } from "../services/api";
 import { Surface } from "../components/ui/surface";
@@ -23,6 +24,7 @@ import {
   Car, 
   CheckCircle2, 
   AlertCircle,
+  FileText,
   Loader2,
   Check,
   X,
@@ -68,7 +70,7 @@ export default function Settings() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { username, rename } = useAuth();
   const requestedTab = searchParams.get("tab");
-  const activeTab = ["profile", "privacy", "account"].includes(requestedTab) ? requestedTab : "profile";
+  const activeTab = ["profile", "privacy", "account", "legal"].includes(requestedTab) ? requestedTab : "profile";
   const [loading, setLoading] = useState(true);
   const [savingProfile, setSavingProfile] = useState(false);
   const [savingPrivacy, setSavingPrivacy] = useState(false);
@@ -216,6 +218,7 @@ export default function Settings() {
       { id: "profile", label: "Perfil", icon: User },
       { id: "privacy", label: "Privacidad", icon: Shield },
       { id: "account", label: "Cuenta", icon: SettingsIcon },
+      { id: "legal", label: "Legal", icon: FileText },
     ],
     []
   );
@@ -450,6 +453,21 @@ export default function Settings() {
               </nav>
 
               <div id="settings-content" className="min-w-0 space-y-6">
+                {activeTab === "legal" ? (
+                  <section className="fl-settings-section">
+                    <h2 className="fl-section-title">Información legal</h2>
+                    <nav aria-label="Información legal" className="mt-3 divide-y divide-white/10">
+                      {Object.values(LEGAL_PAGES).map(({ path, title, description }) => (
+                        <Link className="flex items-center justify-between gap-4 py-4 hover:text-teal-200" key={path} to={path}>
+                          <span className="font-medium">{title}
+                            <span className="fl-supporting mt-1 block font-normal">{description}</span>
+                          </span>
+                          <ChevronRight className="size-4 shrink-0" aria-hidden="true" />
+                        </Link>
+                      ))}
+                    </nav>
+                  </section>
+                ) : null}
                 {activeTab === "account" ? <AccountAccessSection /> : null}
                 {activeTab === "profile" ? (
                   <section className="fl-settings-section">

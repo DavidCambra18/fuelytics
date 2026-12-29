@@ -56,7 +56,7 @@ class GoogleAuthControllerTest {
         when(verifier.enabled()).thenReturn(true);
         var identity = new GoogleIdentity("subject", "user@example.com", null, null);
         var pending = tickets.issueRegistration(identity);
-        var request = new RegistrationRequest(pending.id(), "usuario");
+        var request = new RegistrationRequest(pending.id(), "usuario", true);
         when(accounts.register(identity, "usuario")).thenThrow(new ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT, "Ocupado"))
                 .thenReturn(Map.of("token", "app-token"));
         assertThrows(ResponseStatusException.class, () -> controller.register("https://app.example", request));

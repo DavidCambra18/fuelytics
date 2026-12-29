@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { ArrowRight, CarFront, Fuel, ChartNoAxesCombined } from "lucide-react";
 import PublicFooter from "../components/PublicFooter";
+import { AnalyticsPreferences } from "../components/AnalyticsPreferences";
 import { Button } from "../components/ui/button";
 import { Surface } from "../components/ui/surface";
 
@@ -37,6 +38,7 @@ export default function Home() {
           </dl>
         </Surface>
       </main>
+      <div className="section-shell"><AnalyticsPreferences compact /></div>
       <PublicFooter />
     </div>
   );

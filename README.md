@@ -80,6 +80,16 @@ En producción utiliza HTTPS en los dos servicios. Se recomienda que compartan e
 
 Las cuentas nuevas empiezan con perfil privado. Los vehículos tienen su propia visibilidad. El perfil público solo contiene el alias y los datos básicos de vehículos públicos.
 
+### Información legal
+
+Las páginas públicas están enlazadas en el pie y en **Ajustes → Legal**. El titular, el correo de contacto y las rutas se definen en [legal.js](frontend/src/config/legal.js) y los textos en [Legal.jsx](frontend/src/pages/Legal.jsx).
+
+Antes de publicar, confirma el titular, los proveedores reales, las transferencias internacionales y los plazos de conservación, incluidos los registros y las copias de seguridad.
+
+El alta por correo y el alta con Google requieren `termsAccepted: true` en el cuerpo JSON. La API valida la aceptación al crear la cuenta. Las cuentas existentes pueden seguir iniciando sesión. El formulario y la API deben desplegarse juntos.
+
+La analítica opcional está desactivada hasta que se acepta en Inicio o en la política de cookies. La elección se recuerda en el navegador durante 180 días y se puede cambiar en cualquier momento. Solo se miden visitas a `/` y `/gas-stations`, sin parámetros. El componente de Google se carga al solicitarlo y el permiso de ubicación se pide al pulsar el control del mapa.
+
 ## Configuración opcional
 
 **Google:** crea un cliente OAuth de tipo Aplicación web y autoriza el origen exacto del frontend (`http://localhost:5173` en local). Define su identificador en `GOOGLE_CLIENT_ID` y el mismo origen en `FRONTEND_URL`, ambos en el backend, y reinícialo. No se necesita un secreto de cliente. Puedes conectar o desconectar Google desde Ajustes cuando tengas otro método de acceso disponible.

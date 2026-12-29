@@ -18,7 +18,8 @@ public final class GoogleAuthRequests {
     public record RegistrationRequest(
             @NotBlank @Pattern(regexp = "[A-Za-z0-9_-]{43}") String registrationToken,
             @NotBlank @NotReservedUsername @Size(min = 3, max = 15, message = "El nombre de usuario debe tener entre 3 y 15 caracteres")
-            @Pattern(regexp = "[A-Za-z0-9._-]+", message = "El nombre de usuario contiene caracteres no permitidos") String username) {
+            @Pattern(regexp = "[A-Za-z0-9._-]+", message = "El nombre de usuario contiene caracteres no permitidos") String username,
+            @AssertTrue(message = "Debes aceptar las condiciones de uso para crear la cuenta") boolean termsAccepted) {
         public RegistrationRequest {
             username = username == null ? null : username.trim();
         }

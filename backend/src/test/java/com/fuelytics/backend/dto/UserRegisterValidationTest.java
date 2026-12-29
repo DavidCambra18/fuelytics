@@ -100,12 +100,23 @@ class UserRegisterValidationTest {
         assertTrue(VALIDATOR.validate(dto).isEmpty());
     }
 
+    @Test
+    void requiresTermsForBothRegistrationMethods() {
+        var dto = registration();
+        dto.setTermsAccepted(false);
+        assertInvalid(dto, "termsAccepted");
+        var google = new GoogleAuthRequests.RegistrationRequest("a".repeat(43), "usuario", false);
+        assertTrue(VALIDATOR.validate(google).stream().anyMatch(error -> error.getPropertyPath().toString().equals("termsAccepted")));
+        assertTrue(VALIDATOR.validate(new GoogleAuthRequests.RegistrationRequest("a".repeat(43), "usuario", true)).isEmpty());
+    }
+
     private void assertInvalid(UserRegisterDTO dto, String field) {
         assertTrue(VALIDATOR.validate(dto).stream().anyMatch(error -> error.getPropertyPath().toString().equals(field)), field);
     }
 
     private UserRegisterDTO registration() {
         var dto = new UserRegisterDTO();
+        dto.setTermsAccepted(true);
         dto.setUsername("usuario");
         dto.setEmail("user@example.com");
         dto.setPassword("Abcdefgh");

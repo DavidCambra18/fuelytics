@@ -1,3 +1,4 @@
+import { LEGAL_PAGES } from "../config/legal";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Link } from "react-router-dom";
 import L from "leaflet";
@@ -562,7 +563,7 @@ export default function GasStations() {
   const [error, setError] = useState("");
   const [fuelType, setFuelType] = useState("diesel");
   const [location, setLocation] = useState(null);
-  const [locationStatus, setLocationStatus] = useState(() => navigator.geolocation ? "loading" : "unsupported");
+  const [locationStatus, setLocationStatus] = useState(() => navigator.geolocation ? "idle" : "unsupported");
   const [mapCenter, setMapCenter] = useState(DEFAULT_CENTER);
   const [searchCenter, setSearchCenter] = useState(DEFAULT_CENTER);
   const searchKey = [fuelType, ...searchCenter].join(":");
@@ -585,35 +586,6 @@ export default function GasStations() {
       selectedCardRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "nearest" });
     }
   }, [selectedStationId]);
-
-  useEffect(() => {
-    if (!navigator.geolocation) {
-      return undefined;
-    }
-
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        const nextLocation = {
-          lat: position.coords.latitude,
-          lng: position.coords.longitude,
-        };
-
-        setLocation(nextLocation);
-        setMapCenter([nextLocation.lat, nextLocation.lng]);
-        setLocationStatus("ready");
-      },
-      (locationError) => {
-        setLocationStatus(locationError.code === locationError.PERMISSION_DENIED ? "denied" : "error");
-      },
-      {
-        enableHighAccuracy: true,
-        timeout: 10000,
-        maximumAge: 300000,
-      },
-    );
-
-    return undefined;
-  }, []);
 
   useEffect(() => {
     if (!hasSearched) return undefined;
@@ -756,7 +728,9 @@ export default function GasStations() {
           <Surface as="section" className="fl-gas-workspace">
             <header className="fl-gas-header">
               <div className="fl-gas-heading">
-                <div className="min-w-0"><h1>Gasolineras</h1><p>Explora el mapa, compara precios y calcula la distancia desde tu ubicación.</p></div>
+                <div className="min-w-0"><h1>Gasolineras</h1><p>Al buscar se envía el centro del mapa. Usar tu ubicación es opcional.{" "}
+                  <Link className="fl-policy-link" to={LEGAL_PAGES.privacy.path} target="_blank" rel="noopener noreferrer">Privacidad</Link>
+                </p></div>
                 <Button asChild variant="outline" className="gas-stations-dashboard-link"><Link to="/dashboard">Garaje<ArrowRight aria-hidden="true" /></Link></Button>
               </div>
               <div className="gas-stations-controls fl-gas-controls">

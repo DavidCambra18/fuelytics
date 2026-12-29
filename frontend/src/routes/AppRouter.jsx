@@ -2,6 +2,8 @@ import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import PageTransition from "../components/PageTransition";
 import RouteNavigation from "../components/RouteNavigation";
+import { LEGAL_PAGES } from "../config/legal";
+import { OptionalAnalytics } from "../components/AnalyticsPreferences";
 
 import VehicleLayout from "../layout/VehicleLayout";
 import ProtectedLayout from "../layout/ProtectedLayout";
@@ -9,6 +11,7 @@ import OptionalAppLayout from "../layout/OptionalAppLayout";
 import { hasSession, useAuth } from "../context/auth";
 
 const Home = lazy(() => import("../pages/Home"));
+const Legal = lazy(() => import("../pages/Legal"));
 const Login = lazy(() => import("../pages/Login"));
 const Register = lazy(() => import("../pages/Register"));
 const Dashboard = lazy(() => import("../pages/Dashboard"));
@@ -52,6 +55,7 @@ export default function AppRouter() {
   return (
     <BrowserRouter>
       <RouteNavigation />
+      <OptionalAnalytics />
       <InnerRoutes />
     </BrowserRouter>
   );
@@ -63,6 +67,9 @@ function InnerRoutes() {
         <Routes>
 
         <Route path="/" element={<PageTransition><Home /></PageTransition>} />
+        {Object.entries(LEGAL_PAGES).map(([id, page]) => (
+          <Route key={id} path={page.path} element={<PageTransition><Legal id={id} /></PageTransition>} />
+        ))}
         <Route element={<OptionalAppLayout />}>
         <Route
           path="/gas-stations"

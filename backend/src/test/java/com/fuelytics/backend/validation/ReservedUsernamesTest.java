@@ -40,7 +40,7 @@ class ReservedUsernamesTest {
                 var registration = new UserRegisterDTO();
                 registration.setUsername(value);
                 assertTrue(validator.validateProperty(registration, "username").stream().anyMatch(error -> error.getMessage().equals(ReservedUsernames.MESSAGE)), value);
-                var google = new RegistrationRequest("a".repeat(43), value);
+                var google = new RegistrationRequest("a".repeat(43), value, true);
                 assertFalse(validator.validateProperty(google, "username").isEmpty(), value);
             }
         }

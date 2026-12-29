@@ -2,7 +2,8 @@ import useActionGuard from "../hooks/useActionGuard";
 import { useState } from "react";
 import { useNavigate, useLocation, Link } from "react-router-dom";
 import { useAuth } from "../context/auth";
-import { apiJson } from "../services/api";
+import { apiJson, loginHeaders } from "../services/api";
+import { RememberSession } from "../components/AccountChoices";
 import GoogleSignInPanel from "../components/GoogleSignInPanel";
 import AuthLayout from "../components/AuthLayout";
 import { Input } from "../components/ui/field";
@@ -15,6 +16,7 @@ export default function Login() {
   const [errorMessage, setErrorMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [googleRegistration, setGoogleRegistration] = useState(false);
+  const [remember, setRemember] = useState(false);
   const { refresh } = useAuth();
 
   const navigate = useNavigate();
@@ -28,6 +30,7 @@ export default function Login() {
     try {
       const data = await apiJson("/api/users/login", {
         method: "POST",
+        headers: loginHeaders(remember),
         body: { email, password },
       });
 
@@ -82,6 +85,7 @@ export default function Login() {
                 onChange={(e) => setPassword(e.target.value)}
               />
             </label>
+            <RememberSession remember={remember} onChange={setRemember} disabled={submitting} />
           </div>
 
           <Button pending={submitting} pendingLabel="Entrando…" disabled={submitting} className="mx-auto mt-6 flex w-full max-w-[400px]" type="submit">
@@ -89,7 +93,7 @@ export default function Login() {
           </Button>
 
           </form>
-          <GoogleSignInPanel onRegistrationChange={setGoogleRegistration} />
+          <GoogleSignInPanel onRegistrationChange={setGoogleRegistration} remember={remember} onRemember={setRemember} />
           <p hidden={googleRegistration} className="mt-5 text-sm text-slate-400">
             ¿No tienes cuenta?{" "}
             <Link to="/register" className="font-medium text-white transition hover:text-teal-200">

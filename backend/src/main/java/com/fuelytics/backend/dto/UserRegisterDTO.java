@@ -4,12 +4,19 @@ import java.util.Locale;
 import com.fuelytics.backend.validation.Utf8Size;
 import com.fuelytics.backend.validation.NotReservedUsername;
 
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public class UserRegisterDTO {
+
+    @AssertTrue(message = "Debes aceptar las condiciones de uso para crear la cuenta")
+    private boolean termsAccepted;
+
+    public boolean isTermsAccepted() { return termsAccepted; }
+    public void setTermsAccepted(boolean termsAccepted) { this.termsAccepted = termsAccepted; }
 
     @NotBlank(message = "El nombre de usuario es obligatorio")
     @Size(min = 3, max = 15, message = "El nombre de usuario debe tener entre 3 y 15 caracteres")

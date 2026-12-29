@@ -13,6 +13,7 @@ import useRegistrationAvailability from "../hooks/useRegistrationAvailability";
 import { normalizeRegistration, validateRegistration, validatePassword, REGISTRATION_LIMITS } from "../utils/registrationValidation";
 import GoogleSignInPanel from "../components/GoogleSignInPanel";
 import AuthLayout from "../components/AuthLayout";
+import { PrivacyNotice, TermsAcceptance } from "../components/AccountChoices";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/field";
 
@@ -103,6 +104,8 @@ export default function Register() {
   const { isActive } = useActionGuard();
   const [values, setValues] = useState({ email: "", password: "", confirmPassword: "", firstName: "", lastName: "", username: "" });
   const [step, setStep] = useState(0);
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [remember, setRemember] = useState(false);
   const [direction, setDirection] = useState(1);
   const [transitioning, setTransitioning] = useState(false);
   const [instantStep, setInstantStep] = useState(false);
@@ -142,7 +145,7 @@ export default function Register() {
   ]));
   const currentErrors = STEPS[step].fields.some((field) => errors[field] || validation[field]);
   const checking = step === 0 ? emailAvailability.status === "checking" : step === 2 && usernameAvailability.status === "checking";
-  const disabled = submitting || transitioning || checking || currentErrors || (step === 0 && emailAvailability.status !== "success");
+  const disabled = submitting || transitioning || checking || currentErrors || (step === 0 && emailAvailability.status !== "success") || (step === 2 && !termsAccepted);
 
   const changeStep = (next) => {
     if (inFlight.current || stepLock.current) return;
@@ -174,6 +177,7 @@ export default function Register() {
       changeStep(step + 1);
       return;
     }
+    if (!termsAccepted) return;
     // Validate all steps again: only this final action creates an account.
     const invalidStep = STEPS.findIndex(({ fields }) => fields.some((field) => validation[field] || serverErrors[field]));
     if (invalidStep !== -1) {
@@ -185,7 +189,7 @@ export default function Register() {
     setSubmitting(true);
     setErrorMessage("");
     try {
-      await apiJson("/api/users/register", { method: "POST", body });
+      await apiJson("/api/users/register", { method: "POST", body: { ...body, termsAccepted } });
       queueWelcomeTour(body.username);
       if (!isActive()) return;
       navigate("/login");
@@ -246,6 +250,8 @@ export default function Register() {
     <fieldset disabled={submitting || transitioning} className="space-y-4">
       <legend className="sr-only">{STEPS[step].label}</legend>
       {STEPS[step].fields.map(renderField)}
+      {step === 0 ? <PrivacyNotice /> : null}
+      {step === 2 ? <TermsAcceptance accepted={termsAccepted} onChange={setTermsAccepted} /> : null}
     </fieldset>
   </>);
 
@@ -284,7 +290,9 @@ export default function Register() {
             </div>
             <p className="sr-only" role="status">Paso {step + 1} de 3: {STEPS[step].label}</p>
           </form>
-          <div hidden={!googleRegistration && step !== 0}><GoogleSignInPanel onRegistrationChange={setGoogleRegistration} /></div>
+          <div hidden={!googleRegistration && step !== 0}>
+            <GoogleSignInPanel onRegistrationChange={setGoogleRegistration} remember={remember} onRemember={setRemember} fromRegister />
+          </div>
           <p hidden={googleRegistration} className="mt-5 text-sm text-slate-400">¿Ya tienes cuenta? <Link to="/login" className="font-medium text-white transition hover:text-teal-200">Inicia sesión</Link></p>
     </AuthLayout>
   );
