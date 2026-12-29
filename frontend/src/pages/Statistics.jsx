@@ -2,12 +2,13 @@ import { formatDrivingTime, reportDateRange, summarizeTrips } from "../utils/sta
 import { loadRequest } from "../utils/loadRequest";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useOutletContext } from "react-router-dom";
-import { Download, CalendarDays, RotateCcw } from "lucide-react";
+import { Download, CalendarDays, Clock3, Gauge, Droplets, Euro, Info } from "lucide-react";
 import { apiFetch } from "../services/api";
 import { getConsumptionUnit, getOdometerUnit, getQuantityUnit, getUnitPriceLabel, formatExpenseType } from "../utils/vehicleLabels";
 import { Surface } from "../components/ui/surface";
 import { Button } from "../components/ui/button";
-import { Field, Input } from "../components/ui/field";
+import { Field } from "../components/ui/field";
+import StatisticsCalendar from "../components/StatisticsCalendar";
 import CustomSelect from "../components/CustomSelect";
 import ExportReportModal from "../components/ExportReportModal";
 import { buildFuelingRows, getVehicleMeasurement, summarizeConsumption } from "../utils/consumption";
@@ -38,8 +39,8 @@ export default function Statistics() {
   const [selectedMetric, setSelectedMetric] = useState("consumption");
   const [pointCount, setPointCount] = useState("10");
   const [showDates, setShowDates] = useState(false);
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const [range, setRange] = useState({ from: "", to: "" });
+  const { from, to } = range;
   const [selectedYear, setSelectedYear] = useState("");
   const [exportTarget, setExportTarget] = useState(null);
   const expensesRetrying = useRef(false);
@@ -63,8 +64,6 @@ export default function Statistics() {
   const unitPriceLabel = getUnitPriceLabel(energy);
   const costRateLabel = selectedVehicle.vehicleType === "agricultural" ? "Coste por hora" : "Coste por 100 km";
   const costUnit = selectedVehicle.vehicleType === "agricultural" ? "€/h" : "€/100 km";
-  const invalidRange = !!(from && to && from > to);
-  const range = useMemo(() => ({ from, to }), [from, to]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -125,9 +124,11 @@ export default function Statistics() {
     distance: { label: distanceUnit === "h" ? "Horas de uso" : "Distancia", title: `${distanceUnit === "h" ? "Horas" : "Distancia"} entre ${entriesLabel}`, unit: distanceUnit, digits: 1 },
     monthly: { label: "Por mes", title: "Consumo mensual", unit: consumptionUnit, digits: 2 },
     spending: { label: "Gastos", title: "Reparto de gastos", unit: "€", digits: 2 },
-    costPer100Km: { label: "Coste", title: `${costRateLabel} acumulado`, unit: costUnit, digits: 2 },
+    costPer100Km: { label: "Coste", title: `${costRateLabel} acumulado`, unit: costUnit, digits: 3 },
   };
   const active = metricInfo[selectedMetric];
+  const isUnitRate = selectedMetric === "fuelPrice" || selectedMetric === "costPer100Km";
+  const rateStep = 10 ** -active.digits;
   const hasChartData = isSpending ? spending.categories.length > 0 : isMonthly ? months.some((month) => month.value !== null) : points.length > 0;
   const chartBusy = isSpending && expensesLoading;
   const chartError = isSpending && expensesError;
@@ -159,13 +160,28 @@ export default function Statistics() {
     },
     ...(!isSpending ? { scales: {
       x: { ticks: { color: colors.muted, font: { family: colors.font, size: 12 }, maxRotation: 0, maxTicksLimit: 6 }, grid: { display: false } },
-      y: { beginAtZero: isMonthly || selectedMetric === "distance", ticks: { color: colors.muted, font: { family: colors.font, size: 12 } }, grid: { color: colors.border } },
+      y: {
+        beginAtZero: isMonthly || selectedMetric === "distance",
+        // Evita que la escala amplifique diferencias de redondeo entre valores casi idénticos.
+        ...(isUnitRate && points.length > 0 && {
+          suggestedMin: Math.max(0, points[0].value - rateStep),
+          suggestedMax: points[0].value + rateStep,
+        }),
+        ticks: {
+          color: colors.muted, font: { family: colors.font, size: 12 },
+          ...(isUnitRate && {
+            precision: active.digits,
+            callback: (value) => number(value, active.digits),
+          }),
+        },
+        grid: { color: colors.border },
+      },
     } } : {}),
   };
   const cards = [
     { key: "consumption", label: "Consumo medio", value: summary.verifiedCycles ? `${number(summary.averageConsumption)} ${consumptionUnit}` : "—", note: `${number(summary.verifiedDistance, 0)} ${distanceUnit} · ${number(summary.verifiedQuantity)} ${quantityUnit}` },
-    { key: "costPer100Km", label: costRateLabel, value: summary.verifiedCycles ? `${number(summary.costPerUnit)} €` : "—", note: `${number(summary.verifiedPrice)} €` },
-    { key: "fuelPrice", label: electric ? "Precio medio por kWh" : "Precio medio combustible", value: summary.verifiedCycles ? `${number(summary.averageUnitPrice, 3)} ${unitPriceLabel}` : "—", note: `Media ponderada por la cantidad de ${quantityUnit}` },
+    { key: "costPer100Km", label: costRateLabel, value: summary.verifiedCycles ? `${number(summary.costPerUnit, metricInfo.costPer100Km.digits)} €` : "—", note: `${number(summary.verifiedPrice)} €` },
+    { key: "fuelPrice", label: electric ? "Precio medio por kWh" : "Precio medio combustible", value: summary.verifiedCycles ? `${number(summary.averageUnitPrice, metricInfo.fuelPrice.digits)} ${unitPriceLabel}` : "—", note: `Media ponderada por la cantidad de ${quantityUnit}` },
   ];
   const recentFuelings = useMemo(() => [...fuelingRows].reverse().slice(0, 5), [fuelingRows]);
   const exportDateRange = useMemo(() => expensesError ? {} : reportDateRange(fuelings, expenses), [fuelings, expenses, expensesError]);
@@ -189,7 +205,7 @@ export default function Statistics() {
                 variant={key === activeSource ? "secondary" : "outline"}
                 onClick={() => { setSource(key); setSelectedYear(""); }}>{sourceNames[key]}</Button>)}
             </div>
-            <p className="fl-supporting">Consumo, TRIP e historial de {sourceNames[activeSource].toLowerCase()}. El reparto de gastos y el PDF incluyen todas las energías.</p>
+            <p className="fl-supporting">Se muestran los datos de {sourceNames[activeSource].toLowerCase()}. El reparto de gastos y el PDF incluyen todas las energías.</p>
           </div>}
           <div className="fl-statistics-tabs" role="group" aria-label="Métrica de la gráfica">
             {Object.entries(metricInfo).map(([key, info]) => <Button key={key} ref={key === "spending" ? expensesMetricRef : undefined} variant={key === selectedMetric ? "secondary" : "ghost"} aria-pressed={key === selectedMetric} onClick={() => setSelectedMetric(key)}>{info.label}</Button>)}
@@ -201,15 +217,16 @@ export default function Statistics() {
                 {isMonthly ? <Field id="statistics-year" label="Año"><CustomSelect id="statistics-year" appearance="atlantic" value={year} onChange={setSelectedYear} options={(years.length ? years : [year]).map((value) => ({ value, label: value }))} /></Field> : !isSpending ? <div className="fl-statistics-count" role="group" aria-label="Últimos puntos de la gráfica">
                   {["10", "20", "50", "all"].map((value) => <Button key={value} size="sm" variant={pointCount === value ? "secondary" : "ghost"} aria-pressed={pointCount === value} aria-label={value === "all" ? "Mostrar todos los puntos" : `Mostrar últimos ${value} puntos`} onClick={() => setPointCount(value)}>{value === "all" ? "Todos" : value}</Button>)}
                 </div> : null}
-                <Button variant="outline" size="icon" aria-label="Filtrar gráfica por fechas" aria-expanded={showDates} aria-controls="statistics-date-filters" onClick={() => setShowDates((current) => !current)}><CalendarDays aria-hidden="true" /></Button>
+                <Button type="button" variant="outline" size="icon" aria-label="Filtrar gráfica por fechas"
+                  aria-haspopup="dialog" aria-expanded={showDates} className={from || to ? "border-primary text-primary" : ""}
+                  onClick={() => setShowDates(true)}><CalendarDays aria-hidden="true" /></Button>
               </div>
             </div>
-            {showDates ? <div id="statistics-date-filters" className="fl-statistics-dates">
-              <Field id="statistics-from" label="Desde"><Input id="statistics-from" type="date" value={from} max={to || undefined} onChange={(event) => setFrom(event.target.value)} aria-invalid={invalidRange} aria-describedby={invalidRange ? "statistics-date-error" : undefined} /></Field>
-              <Field id="statistics-to" label="Hasta"><Input id="statistics-to" type="date" value={to} min={from || undefined} onChange={(event) => setTo(event.target.value)} aria-invalid={invalidRange} aria-describedby={invalidRange ? "statistics-date-error" : undefined} /></Field>
-              <Button variant="ghost" onClick={() => { setFrom(""); setTo(""); }} disabled={!from && !to}><RotateCcw aria-hidden="true" />Limpiar</Button>
-            </div> : null}
-            {invalidRange ? <p id="statistics-date-error" role="alert" className="fl-feedback-error mt-4">La fecha inicial no puede ser posterior a la final.</p> : chartBusy ? <p role="status" className="fl-expense-state">Cargando reparto de gastos...</p> : chartError ? <div className="py-8"><p role="alert" className="fl-feedback-error">{chartError}</p><Button ref={expensesRetryRef} variant="outline" className="mt-4" onClick={() => { expensesRetrying.current = true; setExpensesAttempt((current) => current + 1); }}>Reintentar gastos</Button></div> : <>
+            {showDates && <StatisticsCalendar range={range} onApply={setRange} onClose={() => setShowDates(false)}
+              initialDay={isSpending ? exportDateRange.endDate : isMonthly
+                ? fuelingRows.findLast(row => row.date?.startsWith(year))?.date
+                : fuelingRows.at(-1)?.date} />}
+            {chartBusy ? <p role="status" className="fl-expense-state">Cargando reparto de gastos...</p> : chartError ? <div className="py-8"><p role="alert" className="fl-feedback-error">{chartError}</p><Button ref={expensesRetryRef} variant="outline" className="mt-4" onClick={() => { expensesRetrying.current = true; setExpensesAttempt((current) => current + 1); }}>Reintentar gastos</Button></div> : <>
               <div className={`fl-chart-canvas fl-statistics-plot ${isSpending ? "fl-statistics-donut" : ""}`}>
                 {hasChartData ? isSpending ? <Doughnut data={chartData} options={chartOptions} role="img" aria-labelledby="statistics-chart-title" aria-describedby="statistics-chart-description" /> : isMonthly ? <Bar data={chartData} options={chartOptions} role="img" aria-labelledby="statistics-chart-title" aria-describedby="statistics-chart-description" /> : <Line data={chartData} options={chartOptions} role="img" aria-labelledby="statistics-chart-title" aria-describedby="statistics-chart-description" /> : <p role="status" className="fl-statistics-empty">{from || to ? "No hay datos suficientes para este periodo. Prueba con otras fechas." : "Todavía no hay datos suficientes para dibujar esta gráfica."}</p>}
               </div>
@@ -237,17 +254,40 @@ export default function Statistics() {
       </Surface>
 
       {!loading && !error && trips.minutes > 0 && (
-        <Surface as="article" className="fl-workspace">
-          <h3 className="fl-section-title">Tiempo de conducción · TRIP</h3>
-          <dl className="grid grid-cols-2 gap-4 my-4 md:grid-cols-4">
-            <div><dt className="fl-data-label">Tiempo registrado</dt><dd className="fl-data-value">{formatDrivingTime(trips.minutes)}</dd></div>
-            {trips.speed != null && <div><dt className="fl-data-label">Velocidad media</dt><dd className="fl-data-value">{number(trips.speed, 1)} km/h</dd></div>}
+        <Surface as="article" className="fl-workspace fl-driving-summary">
+          <header className="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="fl-section-title">Resumen de conducción</h3>
+            {(from || to) && <p className="fl-supporting">{from ? formatFullDate(from) : "Inicio del historial"} – {to ? formatFullDate(to) : "Último registro"}</p>}
+          </header>
+          <dl>
+            <div>
+              <dt><Clock3 aria-hidden="true" />Tiempo total</dt>
+              <dd>{formatDrivingTime(trips.minutes)}</dd>
+            </div>
+            {trips.speed != null && (
+              <div>
+                <dt><Gauge aria-hidden="true" />Velocidad media</dt>
+                <dd>{number(trips.speed, 1)} <span>km/h</span></dd>
+              </div>
+            )}
             {trips.consumption != null && <>
-              <div><dt className="fl-data-label">Consumo por hora</dt><dd className="fl-data-value">{number(trips.consumption)} {quantityUnit}/h</dd></div>
-              <div><dt className="fl-data-label">Coste por hora</dt><dd className="fl-data-value">{number(trips.cost)} €/h</dd></div>
+              <div>
+                <dt><Droplets aria-hidden="true" />Consumo por hora</dt>
+                <dd>{number(trips.consumption)} <span>{quantityUnit}/h</span></dd>
+              </div>
+              <div>
+                <dt><Euro aria-hidden="true" />Coste por hora</dt>
+                <dd>{number(trips.cost)} <span>€/h</span></dd>
+              </div>
             </>}
           </dl>
-          <p className="fl-supporting">{trips.verifiedMinutes > 0 ? <>Consumo y coste calculados sobre <strong>{formatDrivingTime(trips.verifiedMinutes)}</strong> de ciclos completos cerrados en el periodo, incluidos los tramos anteriores al filtro.</> : "El consumo y el coste por hora aparecerán cuando registres el tiempo de todos los tramos de un ciclo completo."}</p>
+          <p className="fl-supporting">
+            <Info size={16} aria-hidden="true" />
+            <span>{trips.verifiedMinutes > 0 ? <>
+              El consumo y el coste por hora se basan en <strong>{formatDrivingTime(trips.verifiedMinutes)}</strong> de ciclos completos.
+              {from && " Se incluyen los tramos anteriores a la fecha de inicio si el ciclo se cerró en este periodo."}
+            </> : "Para ver el consumo y el coste por hora, registra el tiempo de cada tramo hasta cerrar un ciclo."}</span>
+          </p>
         </Surface>
       )}
 

@@ -1,9 +1,9 @@
-import { formatDrivingTime } from "../utils/statistics.js";
+import { DrivingReadings, OnboardFields } from "../components/DrivingData";
 import { localDate } from "../utils/localDate";
 import useActionGuard from "../hooks/useActionGuard";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useOutletContext } from "react-router-dom";
-import { Building2, CircleAlert, CircleHelp, Flame, Fuel, Gauge, Route, Snowflake, Sparkles, Truck, Download, Plus, Pencil, Trash2 } from "lucide-react";
+import { Building2, ChevronRight, CircleAlert, CircleHelp, Flame, Fuel, Gauge, Route, Snowflake, Truck, Download, Plus, Pencil, Trash2 } from "lucide-react";
 import { apiFetch } from "../services/api";
 import CustomSelect from "../components/CustomSelect";
 import ExportReportModal from "../components/ExportReportModal";
@@ -115,6 +115,22 @@ function toNumber(value) {
   return Number.isNaN(parsed) ? null : parsed;
 }
 
+function FuelingDetail({ label, children }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+
+  return (
+    <>
+      <button type="button" className="fl-fueling-toggle" aria-expanded={open} aria-controls={id}
+        onClick={() => setOpen(current => !current)}>
+        <ChevronRight size={16} aria-hidden="true" />
+        {label}
+      </button>
+      <p className="fl-fueling-note" id={id} hidden={!open}>{children}</p>
+    </>
+  );
+}
+
 export default function Fuelings() {
   const { guard, isActive } = useActionGuard();
   const { selectedVehicle, refreshVehicle } = useOutletContext();
@@ -200,7 +216,9 @@ export default function Fuelings() {
     }
     const drivingMinutes = Number(formData.tripHours) * 60 + Number(formData.tripMinutes);
     if (!agricultural && !drivingMinutes && (formData.tripHours !== "" || formData.tripMinutes !== "")) {
-      setFormError({ message: "Indica al menos un minuto de conducción o deja ambos campos vacíos.", fields: {} });
+      setFormError({ message: "Revisa el tiempo de conducción.", fields: {
+        drivingMinutes: "Indica al menos un minuto o deja el tiempo en blanco.",
+      } });
       return;
     }
     setSubmitting(true);
@@ -386,11 +404,12 @@ export default function Fuelings() {
               const distance = Number(fueling.distance) || 0;
               const priceTotal = Number(fueling.priceTotal) || 0;
               const rowQuantityUnit = getQuantityUnitForFuel(fueling.fuelType);
-              const pricePerLiter = liters > 0 ? (priceTotal / liters).toFixed(3) : "0.000";
-              const displayedConsumption =
-                fueling.displayConsumption !== null && fueling.displayConsumption !== undefined
-                  ? fueling.displayConsumption.toFixed(2)
-                  : null;
+              const pricePerLiter = (liters > 0 ? priceTotal / liters : 0).toLocaleString("es-ES", {
+                minimumFractionDigits: 3, maximumFractionDigits: 3,
+              });
+              const displayedConsumption = fueling.displayConsumption?.toLocaleString("es-ES", {
+                minimumFractionDigits: 2, maximumFractionDigits: 2,
+              });
               const displayLabel =
                 fueling.displayState === "verified"
                   ? "Consumo verificado"
@@ -484,7 +503,7 @@ export default function Fuelings() {
                       </div>
                       {fueling.displayState === "verified" ? (
                         <p className="mt-2 text-white font-medium">
-                          {displayedConsumption !== null
+                          {displayedConsumption != null
                             ? `${displayedConsumption} ${getConsumptionUnitForFuel(selectedVehicle?.vehicleType, fueling.fuelType)}`
                             : "Pendiente"}
                         </p>
@@ -494,42 +513,22 @@ export default function Fuelings() {
                     </div>
                   </div>
 
-                  {!agricultural && fueling.drivingMinutes > 0 && (
-                    <p className="fl-supporting mt-3">
-                      TRIP · {formatDrivingTime(fueling.drivingMinutes)}
-                      {distance > 0 && getOdometerUnit(selectedVehicle?.vehicleType) === "km" &&
-                        " · " + (distance * 60 / fueling.drivingMinutes).toLocaleString("es-ES", { maximumFractionDigits: 1 }) + " km/h"}
-                    </p>
-                  )}
-                  <details className="fl-calculation-note">
-                    <summary>Sobre este cálculo</summary>
-                    {pending ? (
-                        <div className="mt-3 rounded-2xl border border-dashed border-slate-500/30 bg-slate-950/40 p-3 text-sm text-slate-300">
-                          <div className="flex items-center gap-2 text-slate-100">
-                            <Sparkles className="h-4 w-4 text-amber-300" strokeWidth={2.2} />
-                            <span className="font-semibold">Consumo pendiente de cerrar ciclo</span>
-                          </div>
-                          <p className="mt-2 leading-6 text-slate-400">
-                            El consumo verificado aparecerá al cerrar el ciclo con {chargingRow ? "una recarga completa" : "un repostaje completo"}.
-                          </p>
-                        </div>
-                    ) : null}
-                  <p className="fl-supporting mt-2">
-                    {fueling.displayState === "verified"
-                      ? "Este valor cierra el ciclo anterior con la regla lleno a lleno."
-                      : pending
-                        ? "Este registro no muestra consumo. El cálculo real aparecerá cuando se cierre el ciclo con un lleno."
-                        : fueling.displayState === "partial"
-                          ? "Falta un registro inicial o un lleno previo de esta energía."
-                          : "Este registro inicia un ciclo. Solo se calcula el consumo si hay distancia acumulada."}
-                  </p>
-                  </details>
-
-                  {fueling.notes ? (
-                    <div className="fl-fueling-note">
-                      {fueling.notes}
-                    </div>
-                  ) : null}
+                  <div className="fl-fueling-footer">
+                    <DrivingReadings fueling={fueling} vehicleType={selectedVehicle.vehicleType} />
+                    {fueling.notes?.trim() && (
+                      <FuelingDetail label="Nota">{fueling.notes}</FuelingDetail>
+                    )}
+                    <FuelingDetail label="Sobre este cálculo">
+                      {fueling.boardConsumption != null && "El consumo de a bordo es la media que indica el vehículo. "}
+                      {fueling.displayState === "verified"
+                        ? `El consumo verificado se calcula entre dos ${chargingRow ? "recargas completas" : "repostajes completos"}.`
+                        : pending
+                          ? `El consumo verificado aparecerá al cerrar el ciclo con ${chargingRow ? "una recarga completa" : "un repostaje completo"}.`
+                          : fueling.displayState === "partial"
+                            ? "Falta un registro inicial o un lleno previo de esta energía."
+                            : "Este registro inicia un ciclo. Solo se calcula el consumo si hay distancia acumulada."}
+                    </FuelingDetail>
+                  </div>
                 </div>
               );
             })}
@@ -733,52 +732,8 @@ export default function Fuelings() {
                 </div>
               </div>
 
-              <details className="rounded-xl border p-4" open={Boolean(formData.tripHours !== "" || formData.tripMinutes !== "" || formData.boardConsumption !== "" || formData.averageSpeed !== "")}>
-                <summary className="fl-label cursor-pointer">Datos del ordenador de a bordo</summary>
-                {!agricultural && <fieldset className="my-4">
-                  <legend className="fl-label">Tiempo de conducción (opcional)</legend>
-                  <p className="fl-supporting mb-3">Tiempo del TRIP desde {charging ? "la última recarga" : "el último repostaje"} de esta energía.</p>
-                  <div className="grid grid-cols-2 gap-3">
-                    {[["tripHours", "Horas", 9999], ["tripMinutes", "Minutos", 59]].map(([name, label, max]) => (
-                      <label key={name} className="fl-label">
-                        {label}
-                        <Input type="number" inputMode="numeric" min="0" max={max} step="1"
-                          {...fieldProps(name)} name={name} value={formData[name]}
-                          onChange={handleInputChange} className="fl-field mt-2" placeholder="00" />
-                      </label>
-                    ))}
-                  </div>
-                </fieldset>}
-                <div className="fl-form-grid">
-                  <div>
-                    <label htmlFor="fueling-boardConsumption" className="fl-label mb-2 block">Consumo indicado (opcional) <span className="text-muted-foreground">({getConsumptionUnitForFuel(selectedVehicle?.vehicleType, formData.fuelType)})</span></label>
-                    <Input
-                      type="number"
-                      step="0.01"
-                      min="0" max="999.99"
-                      {...fieldProps("boardConsumption")}
-                      name="boardConsumption"
-                      value={formData.boardConsumption}
-                      onChange={handleInputChange}
-                      className="fl-field"
-                      placeholder={getConsumptionUnitForFuel(selectedVehicle?.vehicleType, formData.fuelType)}
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="fueling-averageSpeed" className="fl-label mb-2 block">Velocidad promedio (opcional)</label>
-                    <Input
-                      type="number"
-                      min="0" max="500" step="1"
-                      {...fieldProps("averageSpeed")}
-                      name="averageSpeed"
-                      value={formData.averageSpeed}
-                      onChange={handleInputChange}
-                      className="fl-field"
-                      placeholder="km/h"
-                    />
-                  </div>
-                </div>
-              </details>
+              <OnboardFields vehicleType={selectedVehicle.vehicleType} initial={editingFueling}
+                data={formData} fieldProps={fieldProps} onChange={handleInputChange} />
 
               <fieldset className="fl-driving-conditions"><legend className="fl-label mb-3">Condiciones del trayecto</legend><div className="fl-condition-grid">
                 {drivingConditionOptions.map(({ key, label, hint, Icon }) => (
