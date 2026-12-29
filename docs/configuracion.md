@@ -22,10 +22,10 @@ No guardes credenciales en el repositorio ni en variables `VITE_*`. Sus valores 
 
 Docker ejecuta [`schema.sql`](../database/schema.sql) al inicializar un volumen vacío. La API valida el esquema al arrancar. Reiniciar un contenedor existente conserva el volumen y no aplica los cambios posteriores del archivo.
 
-Si actualizas desde la versión anterior de las sesiones, haz una copia de seguridad y aplica [la migración de sesiones](../database/migrations/2026-12-29-browser-sessions.sql) antes de desplegar la API. En el entorno local de Compose, desde la raíz del proyecto, puedes usar PowerShell.
+Si actualizas desde la versión anterior de las sesiones, haz una copia de seguridad y aplica [la migración de sesiones](../backend/src/main/resources/db/migrations/2026-12-29-browser-sessions.sql) antes de desplegar la API. El backend incluye el script entre sus recursos, pero no lo ejecuta al arrancar. En el entorno local de Compose, desde la raíz del proyecto, puedes usar PowerShell.
 
 ```powershell
-Get-Content -Raw database/migrations/2026-12-29-browser-sessions.sql |
+Get-Content -Raw backend/src/main/resources/db/migrations/2026-12-29-browser-sessions.sql |
   docker compose -f database/docker-compose.yml exec -T postgres psql -X -v ON_ERROR_STOP=1 --single-transaction -U postgres -d fuelytics
 ```
 
@@ -34,7 +34,7 @@ En Bash o Zsh puedes redirigir el mismo archivo a la entrada de `psql`.
 ```bash
 docker compose -f database/docker-compose.yml exec -T postgres \
   psql -X -v ON_ERROR_STOP=1 --single-transaction -U postgres -d fuelytics \
-  < database/migrations/2026-12-29-browser-sessions.sql
+  < backend/src/main/resources/db/migrations/2026-12-29-browser-sessions.sql
 ```
 
 La migración crea `browser_sessions` y sus índices si faltan. Las bases nuevas ya los incluyen. Si la base proviene de una versión más antigua, compara también las demás tablas con el esquema actual y aplica solo los cambios pendientes.

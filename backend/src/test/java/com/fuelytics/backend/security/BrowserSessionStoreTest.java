@@ -3,7 +3,6 @@ package com.fuelytics.backend.security;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -11,7 +10,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
@@ -28,8 +27,8 @@ class BrowserSessionStoreTest {
         when(clock.instant()).thenReturn(login);
         db.execute("CREATE TABLE users (id INT PRIMARY KEY, username VARCHAR, email VARCHAR)");
         db.update("INSERT INTO users VALUES (7, 'alice', 'alice@example.com')");
-        var migration = new ResourceDatabasePopulator(new FileSystemResource(
-                Path.of("..", "database", "migrations", "2026-12-29-browser-sessions.sql")));
+        var migration = new ResourceDatabasePopulator(
+                new ClassPathResource("db/migrations/2026-12-29-browser-sessions.sql"));
         migration.execute(source);
         migration.execute(source);
     }
