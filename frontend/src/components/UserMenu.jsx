@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Fuel, Settings, Warehouse, User, LogOut, ChevronRight, ChevronUp, Trophy, Calculator, Users, PanelLeftClose, PanelLeftOpen, MoreHorizontal, X, Droplets, Compass } from "lucide-react";
+import { Fuel, Settings, Warehouse, User, LogOut, ChevronRight, ChevronUp, Trophy, Calculator, Users, PanelLeftClose, PanelLeftOpen, MoreHorizontal, X, Compass } from "lucide-react";
 import { useAuth } from "../context/auth";
 import { apiFetch } from "../services/api";
 import useDialogAccessibility from "../hooks/useDialogAccessibility";
@@ -116,7 +116,7 @@ export default function UserMenu({ mobile, expanded, onToggleSidebar }) {
       <aside className="app-sidebar" aria-label="Navegación de Fuelytics">
         <div className="app-sidebar-brand">
           <Link to="/dashboard" onClick={closeNavigation} aria-label="Fuelytics · Ir al garaje" title={expanded ? undefined : "Fuelytics"} className="flex min-w-0 items-center gap-3 rounded-xl focus-visible:outline-2 focus-visible:outline-teal-300">
-            <span className="app-brand-icon"><Droplets className="h-6 w-6" aria-hidden="true" /></span>
+            <span className="app-brand-icon"><img src="/fuelytics.svg" width="32" height="32" alt="" /></span>
             {expanded ? <span className="text-lg font-semibold tracking-tight text-white">Fuelytics<span className="text-teal-300">.</span></span> : null}
           </Link>
         </div>

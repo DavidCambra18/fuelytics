@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="fuel" gradientUnits="userSpaceOnUse" x1="20" y1="4" x2="44" y2="60">
+      <stop stop-color="#86ffe0"/>
+      <stop offset="1" stop-color="#14c5b6"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#fuel)" d="M32 2 C34 2 56 26 56 38 C56 51 46 62 32 62 C28 62 25 61 22 60 L26 46 L38 46 L40 39 L28 39 L30 32 L44 32 L46 25 L28 25 C25 25 23 27 22 30 L15 55 C10 50 8 45 8 38 C8 26 30 2 32 2 Z"/>
+</svg>
