@@ -50,6 +50,9 @@ export default function Ranking() {
   const [friendsLoading, setFriendsLoading] = useState(false);
   const [errors, setErrors] = useState({ global: "", friends: "", vehicles: "" });
   const [retryVersion, setRetryVersion] = useState(0);
+  const [more, setMore] = useState({ global: false, friends: false });
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreError, setMoreError] = useState("");
   const error = errors[activeTab];
 
   useEffect(() => {
@@ -61,6 +64,7 @@ export default function Ranking() {
       ]);
       if (!active) return;
       if (rankingResult.status === "fulfilled") {
+        setMore(current => ({ ...current, global: rankingResult.value.length === 50 }));
         setRankings((current) => ({ ...current, global: rankingResult.value }));
       }
       if (vehiclesResult.status === "fulfilled") setUserVehicles(vehiclesResult.value || []);
@@ -85,6 +89,7 @@ export default function Ranking() {
       try {
         const data = await apiJson("/api/rankings/friends");
         if (active) {
+          setMore(current => ({ ...current, friends: data.length === 50 }));
           setRankings((current) => ({ ...current, friends: data }));
           setFriendsLoaded(true);
         }
@@ -99,10 +104,24 @@ export default function Ranking() {
   }, [activeTab, retryVersion]);
 
   const ranking = rankings[activeTab];
+  const loadMore = async () => {
+    const path = activeTab === "friends" ? "/api/rankings/friends" : "/api/ranking";
+    setLoadingMore(true);
+    setMoreError("");
+    try {
+      const next = await apiJson(path + "?page=" + (Math.floor(ranking.length / 50) + 1));
+      setRankings(current => current[activeTab] !== ranking ? current : {
+        ...current, [activeTab]: [...ranking, ...next],
+      });
+      setMore(current => ({ ...current, [activeTab]: next.length === 50 }));
+    } catch {
+      setMoreError(activeTab);
+    } finally { setLoadingMore(false); }
+  };
   const top3 = ranking.slice(0, 3);
   const myTop3EntryIndex = top3.findIndex((entry) => entry.username === username);
-  const hasHiddenVehicles = userVehicles.some((vehicle) => !vehicle.isPublic || !vehicle.showFuelData);
-  const hasEligibleVehicle = userVehicles.some((vehicle) => vehicle.isPublic && vehicle.showFuelData);
+  const hasHiddenVehicles = userVehicles.some((vehicle) => !vehicle.isPublic || !vehicle.showFuelData || !vehicle.showStatistics);
+  const hasEligibleVehicle = userVehicles.some((vehicle) => vehicle.isPublic && vehicle.showFuelData && vehicle.showStatistics);
   const rankingLabel = activeTab === "global" ? "global" : "entre tus amigos";
   const emptyMessage = useMemo(() => {
     if (activeTab === "friends") {
@@ -166,8 +185,8 @@ export default function Ranking() {
             <AlertTriangle className="h-6 w-6 shrink-0 text-amber-300" aria-hidden="true" />
             <div className="min-w-0">
               <h2 className="font-semibold text-amber-200">Visibilidad desactivada</h2>
-              <p className="mt-2 text-sm leading-6 text-amber-100">Para aparecer en las clasificaciones, debes permitir mostrar los datos de combustible en tus ajustes.</p>
-              <Button asChild variant="outline" className="mt-3"><Link to="/settings">Ir a Ajustes</Link></Button>
+              <p className="mt-2 text-sm leading-6 text-amber-100">Para aparecer en la clasificación, haz públicos tu perfil y tu vehículo y activa los datos de combustible y estadísticas.</p>
+              <Button asChild variant="outline" className="mt-3"><Link to="/settings?tab=privacy">Ir a Ajustes</Link></Button>
             </div>
           </div>
         ) : null}
@@ -196,6 +215,9 @@ export default function Ranking() {
                 ))}
               </tbody>
             </table>
+            {moreError === activeTab && <p role="alert">No se han podido cargar más posiciones. Inténtalo de nuevo.</p>}
+            {more[activeTab] && <Button className="mt-4" variant="outline" type="button" disabled={loadingMore}
+              onClick={loadMore}>{loadingMore ? "Cargando…" : "Ver más posiciones"}</Button>}
           </Surface>
         )}
       </div>

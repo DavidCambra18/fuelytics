@@ -1,14 +1,15 @@
 import { sessionIdentity } from "../utils/authStorage";
 import { Navigate } from "react-router-dom";
 import AppShell from "./AppShell";
-import { isTokenValid, useAuth } from "../context/auth";
+import { hasSession, useAuth } from "../context/auth";
 
 export default function ProtectedLayout() {
-  const { token } = useAuth();
+  const { session, ready } = useAuth();
+  if (!ready) return <p role="status" className="p-6">Comprobando sesión…</p>;
 
-  if (!isTokenValid(token)) {
+  if (!hasSession(session)) {
     return <Navigate to="/login" replace />;
   }
 
-  return <AppShell key={sessionIdentity(token)} />;
+  return <AppShell key={sessionIdentity(session)} />;
 }

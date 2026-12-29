@@ -10,6 +10,26 @@ import com.fuelytics.backend.entity.Expense;
 
 public interface ExpenseRepository extends JpaRepository<Expense, Integer> {
 
+    interface BadgeCounts {
+        long getTotal();
+        long getMaintenance();
+    }
+
+    @Query("SELECT count(e) AS total, coalesce(sum(case when e.type in :types then 1 else 0 end), 0) AS maintenance " +
+           "FROM Expense e WHERE e.vehicle.id = :id")
+    BadgeCounts badgeCounts(@Param("id") Integer id,
+            @Param("types") java.util.Set<com.fuelytics.backend.entity.enums.ExpenseType> types);
+
+    interface DailyCost {
+        java.time.LocalDate getDate();
+        com.fuelytics.backend.entity.enums.ExpenseType getType();
+        java.math.BigDecimal getCost();
+    }
+
+    @Query("SELECT e.date AS date, e.type AS type, SUM(e.cost) AS cost FROM Expense e " +
+           "WHERE e.vehicle.id = :id GROUP BY e.date, e.type ORDER BY e.date")
+    List<DailyCost> dailyCosts(@Param("id") Integer id);
+
     @Query("SELECT e FROM Expense e WHERE e.vehicle.id = :vehicleId ORDER BY e.date DESC")
     List<Expense> findByVehicleIdOrderByDateDesc(@Param("vehicleId") Integer vehicleId);
 

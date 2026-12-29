@@ -10,12 +10,15 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.JwtParser;
+import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.security.Keys;
 
 @Service
 public class JwtService {
 
     private final SecretKey key;
+    private final JwtParser parser;
 
     private final long expirationTime;
 
@@ -31,6 +34,7 @@ public class JwtService {
         }
 
         this.key = Keys.hmacShaKeyFor(secretBytes);
+        this.parser = Jwts.parser().verifyWith(key).build();
         this.expirationTime = expirationTime;
     }
 
@@ -47,34 +51,33 @@ public class JwtService {
                 .compact();
     }
 
-    public boolean belongsToUser(String token, Integer userId) {
+    public record VerifiedSession(String email, Integer userId, long expiresAt) {}
+
+    public VerifiedSession verifySession(String token) {
         try {
-            Integer tokenUserId = Jwts.parser().verifyWith(key).build()
-                    .parseSignedClaims(token).getPayload().get("userId", Integer.class);
-            return userId != null && userId.equals(tokenUserId);
-        } catch (Exception exception) {
-            return false;
+            var claims = parser.parseSignedClaims(token).getPayload();
+            var id = claims.get("userId", Integer.class);
+            if (id == null || claims.getSubject() == null || claims.getExpiration() == null) return null;
+            return new VerifiedSession(claims.getSubject(), id, claims.getExpiration().getTime());
+        } catch (JwtException | IllegalArgumentException invalid) {
+            return null;
         }
     }
 
+    public boolean belongsToUser(String token, Integer userId) {
+        var session = verifySession(token);
+        return session != null && session.userId().equals(userId);
+    }
+
     public String extractEmail(String token) {
-        return Jwts.parser()
-                .verifyWith(key)
-                .build()
-                .parseSignedClaims(token)
-                .getPayload()
-                .getSubject();
+        return parser.parseSignedClaims(token).getPayload().getSubject();
     }
 
     public boolean isTokenValid(String token) {
         try {
-            Jwts.parser()
-                    .verifyWith(key)
-                    .build()
-                    .parseSignedClaims(token);
-
+            parser.parseSignedClaims(token);
             return true;
-        } catch (Exception e) {
+        } catch (JwtException | IllegalArgumentException invalid) {
             return false;
         }
     }

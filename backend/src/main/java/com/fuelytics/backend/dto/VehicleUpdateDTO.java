@@ -63,7 +63,11 @@ public class VehicleUpdateDTO {
         return odometer;
     }
 
+    private boolean hasOdometer;
+    public boolean hasOdometer() { return hasOdometer; }
+
     public void setOdometer(Integer odometer) {
+        hasOdometer = true;
         this.odometer = odometer;
     }
 
@@ -79,7 +83,11 @@ public class VehicleUpdateDTO {
         return officialConsumption;
     }
 
+    private boolean hasOfficialConsumption;
+    public boolean hasOfficialConsumption() { return hasOfficialConsumption; }
+
     public void setOfficialConsumption(BigDecimal officialConsumption) {
+        hasOfficialConsumption = true;
         this.officialConsumption = officialConsumption;
     }
 
@@ -111,7 +119,11 @@ public class VehicleUpdateDTO {
         return cc;
     }
 
+    private boolean hasCc;
+    public boolean hasCc() { return hasCc; }
+
     public void setCc(Integer cc) {
+        hasCc = true;
         this.cc = cc;
     }
 

@@ -15,6 +15,26 @@ class FuelingHistoryTest {
         assertEquals(0, new BigDecimal("9").compareTo(rows.get(3).consumption()));
         assertEquals(0,new BigDecimal("0.09").compareTo(FuelingHistory.values(List.of(first,partial,complete),VehicleType.agricultural).get(3).consumption()));
     }
+    @Test void mixedSourcesHaveIndependentClocksAndZeroDistanceResets() {
+        var base = ReleaseCorrectionsTest.entry(1,"2026-01-01",RefuelingType.initial,"0","40","60");
+        var reset = ReleaseCorrectionsTest.entry(2,"2026-01-01",RefuelingType.complete,"0","10","15");
+        var partial = ReleaseCorrectionsTest.entry(3,"2026-01-01",RefuelingType.partial,"50","5","8");
+        var charge = ReleaseCorrectionsTest.entry(4,"2026-01-01",RefuelingType.complete,"80","14","5");
+        var full = ReleaseCorrectionsTest.entry(5,"2026-01-01",RefuelingType.complete,"100","10","15");
+        charge.setFuelType(FuelType.electricity);
+        charge.setDrivingMinutes(90);
+        full.setDrivingMinutes(100);
+        var entries = List.of(full, base, partial, charge, reset);
+        assertNull(FuelingHistory.values(entries, VehicleType.car).get(5).minutes());
+        partial.setDrivingMinutes(60);
+        var rows = FuelingHistory.values(entries, VehicleType.car);
+        assertEquals("start", rows.get(2).state());
+        assertEquals("start", rows.get(4).state());
+        assertEquals(160L, rows.get(5).minutes());
+        assertEquals(0, new BigDecimal("10").compareTo(rows.get(5).consumption()));
+        assertFalse(FuelingHistory.fuels(FuelType.glp).contains(FuelType.gasoline_95));
+    }
+
     @Test void measurementsNeverMixElectricityHydrogenGasAndLiquidFuel() {
         assertFalse(FuelingHistory.fuels(FuelType.diesel).contains(FuelType.electricity));
         assertFalse(FuelingHistory.fuels(FuelType.diesel).contains(FuelType.gnc));

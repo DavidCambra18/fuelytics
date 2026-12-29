@@ -1,9 +1,9 @@
 package com.fuelytics.backend.service;
 
-import java.util.List;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Locale;
-import java.util.stream.Collectors;
+import java.util.Comparator;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.context.ApplicationEventPublisher;
@@ -16,7 +16,7 @@ import com.fuelytics.backend.dto.UserPrivacyDTO;
 import com.fuelytics.backend.dto.UserLoginDTO;
 import com.fuelytics.backend.dto.UserProfileDTO;
 import com.fuelytics.backend.dto.UserRegisterDTO;
-import com.fuelytics.backend.dto.VehicleResponseDTO;
+import com.fuelytics.backend.dto.PublicUserProfileDTO;
 import com.fuelytics.backend.entity.User;
 import com.fuelytics.backend.repository.UserRepository;
 import com.fuelytics.backend.repository.VehicleRepository;
@@ -65,7 +65,7 @@ public class UserService {
         user.setPassword(passwordEncoder.encode(dto.getPassword()));
         user.setFirstName(normalize(dto.getFirstName()));
         user.setLastName(normalize(dto.getLastName()));
-        user.setProfilePublic(true);
+        user.setProfilePublic(false);
 
         userRepository.save(user);
 
@@ -93,7 +93,7 @@ public class UserService {
         userRepository.flush();
     }
 
-    public UserProfileDTO getPublicProfile(String username, String currentEmail) {
+    public PublicUserProfileDTO getPublicProfile(String username, String currentEmail) {
         User user = userRepository.findByUsername(username);
 
         if (user == null) {
@@ -106,25 +106,11 @@ public class UserService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Este perfil es privado");
         }
 
-        UserProfileDTO dto = toProfileDTO(user);
-
-        List<VehicleResponseDTO> publicVehicles = vehicleRepository.findByUserId(user.getId())
-                .stream()
-                .filter(vehicle -> isOwner || Boolean.TRUE.equals(vehicle.getIsPublic()))
-                .map(vehicle -> {
-                    VehicleResponseDTO vDto = new VehicleResponseDTO();
-                    vDto.setId(vehicle.getId());
-                    vDto.setBrand(vehicle.getBrand());
-                    vDto.setModel(vehicle.getModel());
-                    vDto.setYear(vehicle.getYear());
-                    vDto.setIsPublic(vehicle.getIsPublic());
-                    return vDto;
-                })
-                .collect(Collectors.toList());
-
-        dto.setVehicles(publicVehicles);
-
-        return dto;
+        var vehicles = vehicleRepository.findByUserId(user.getId()).stream()
+                .filter(vehicle -> Boolean.TRUE.equals(vehicle.getIsPublic()))
+                .map(v -> new PublicUserProfileDTO.VehicleSummary(v.getId(), v.getBrand(), v.getModel(), v.getYear(), true))
+                .toList();
+        return new PublicUserProfileDTO(user.getUsername(), vehicles);
     }
 
     @Transactional
@@ -156,6 +142,20 @@ public class UserService {
         User user = userRepository.findByEmailForUpdate(email);
         if (user == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado");
 
+        // Lock in a consistent order. Any missing or unowned vehicle rolls back the entire change.
+        if (dto.getVehicles() != null) {
+            var seen = new HashSet<Integer>();
+            for (var item : dto.getVehicles().stream().sorted(Comparator.comparing(UserPrivacyDTO.VehiclePrivacy::id)).toList()) {
+                if (!seen.add(item.id())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vehículo duplicado");
+                var vehicle = vehicleRepository.findByIdForUpdate(item.id())
+                        .filter(v -> user.getId().equals(v.getUser().getId()))
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Vehículo no disponible"));
+                vehicle.setIsPublic(item.isPublic());
+                vehicle.setShowFuelData(item.isPublic() && item.showFuelData());
+                vehicle.setShowExpenses(item.isPublic() && item.showExpenses());
+                vehicle.setShowStatistics(item.isPublic() && item.showStatistics());
+            }
+        }
         if (dto.getProfilePublic() != null) {
             user.setProfilePublic(dto.getProfilePublic());
         }

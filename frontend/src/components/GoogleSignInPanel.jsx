@@ -12,7 +12,7 @@ import GoogleIdentityButton from "./GoogleIdentityButton";
 
 export default function GoogleSignInPanel({ onRegistrationChange }) {
   const { guard, isActive } = useActionGuard();
-  const { setAuth } = useAuth();
+  const { refresh } = useAuth();
   const navigate = useNavigate();
   const [pending, setPending] = useState(null);
   const [username, setUsername] = useState("");
@@ -24,10 +24,10 @@ export default function GoogleSignInPanel({ onRegistrationChange }) {
   const validation = validateUsername(normalized);
   const availability = useRegistrationAvailability("username", pending ? normalized : "", validation);
 
-  const finish = (result) => {
-    if (!result.token || !result.username) throw new Error("No se pudo abrir la sesión. Vuelve a intentarlo.");
+  const finish = async (result) => {
+    if (!result.username) throw new Error("No se pudo abrir la sesión. Vuelve a intentarlo.");
     try { localStorage.setItem("fuelytics:sidebar-mode", "collapsed"); } catch { /* Appearance must not block sign-in. */ }
-    setAuth({ token: result.token, username: result.username });
+    await refresh(true);
     navigate("/dashboard", { replace: true });
   };
 
@@ -38,7 +38,7 @@ export default function GoogleSignInPanel({ onRegistrationChange }) {
       setPending(result);
       onRegistrationChange?.(true);
     }
-    else finish(result);
+    else await finish(result);
   });
 
   const register = guard(async (event) => {
@@ -50,7 +50,7 @@ export default function GoogleSignInPanel({ onRegistrationChange }) {
       const result = await apiJson("/api/auth/google/register", { method: "POST", body: { registrationToken: pending.registrationToken, username: normalized } });
       queueWelcomeTour(result.username);
       if (!isActive()) return;
-      finish(result);
+      await finish(result);
     } catch (error) {
       if (!isActive()) return;
       setError(error.message);
@@ -62,7 +62,7 @@ export default function GoogleSignInPanel({ onRegistrationChange }) {
     <form aria-busy={busy} onSubmit={register} className="fl-google-completion">
       <h3 className="font-semibold text-white">Completa tu cuenta de Google</h3>
       <p className="break-all text-sm text-slate-400">{pending.email}</p>
-      <p className="text-sm text-slate-400">Elige cómo quieres aparecer en Fuelytics. No necesitas crear una contraseña.</p>
+      <p className="text-sm text-slate-400">Elige tu nombre de usuario. Tu perfil empezará como privado y podrás cambiarlo en Ajustes.</p>
       <label className="block text-sm text-slate-300">Nombre de usuario
         <Input ref={usernameRef} autoComplete="username" required minLength={3} maxLength={15} disabled={busy} value={username} onChange={(event) => { setUsername(event.target.value); setError(""); }} className="mt-2" />
       </label>

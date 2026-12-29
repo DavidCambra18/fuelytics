@@ -98,10 +98,15 @@ export default function UserMenu({ mobile, expanded, onToggleSidebar }) {
     setMobileOpen(false);
   };
 
-  const logout = () => {
+  const logout = async () => {
+    try {
+      const response = await apiFetch("/api/users/session", { method: "DELETE" });
+      if (!response.ok) throw new Error();
+    } catch {
+      window.alert("No se pudo cerrar la sesión. Comprueba la conexión e inténtalo de nuevo.");
+      return;
+    }
     closeNavigation();
-    localStorage.removeItem("token");
-    localStorage.removeItem("username");
     clearAuth();
     navigate("/login", { replace: true });
   };

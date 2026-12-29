@@ -222,6 +222,10 @@ export function getConsumptionUnit(vehicleType, vehicleEnergyType) {
   return "L/100km";
 }
 
+export function getConsumptionUnitForFuel(vehicleType, fuelType) {
+  return getQuantityUnitForFuel(fuelType) + (vehicleType === "agricultural" ? "/h" : "/100km");
+}
+
 export function getQuantityUnit(vehicleEnergyType) {
   if (vehicleEnergyType === "electric") return "kWh";
   if (vehicleEnergyType === "hydrogen" || vehicleEnergyType === "gnc") return "kg";
@@ -274,7 +278,7 @@ export function getFuelOptionsForEnergy(vehicleEnergyType) {
 }
 
 export function getOdometerLabel(vehicleType) {
-  return vehicleType === "agricultural" ? "Horometro" : "Odómetro";
+  return vehicleType === "agricultural" ? "Horómetro" : "Odómetro";
 }
 
 export function getOdometerUnit(vehicleType) {

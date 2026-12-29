@@ -2,6 +2,7 @@ package com.fuelytics.backend.controller;
 
 import java.security.Principal;
 import java.util.List;
+import org.springframework.web.bind.annotation.RequestParam;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,12 +23,14 @@ public class RankingController {
     }
 
     @GetMapping("/ranking")
-    public ResponseEntity<List<RankingProjection>> getRanking() {
-        return ResponseEntity.ok(rankingService.getGlobalRanking());
+    public ResponseEntity<List<RankingProjection>> getRanking(@RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "50") int size) {
+        return ResponseEntity.ok(rankingService.getGlobalRanking(page, size));
     }
 
     @GetMapping("/rankings/friends")
-    public ResponseEntity<List<RankingProjection>> getFriendsRanking(Principal principal) {
-        return ResponseEntity.ok(rankingService.getFriendsRanking(principal.getName()));
+    public ResponseEntity<List<RankingProjection>> getFriendsRanking(Principal principal,
+            @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "50") int size) {
+        return ResponseEntity.ok(rankingService.getFriendsRanking(principal.getName(), page, size));
     }
 }

@@ -11,7 +11,8 @@ import com.fuelytics.backend.entity.UserNotification;
 import com.fuelytics.backend.notification.InAppNotification.Type;
 
 public interface UserNotificationRepository extends JpaRepository<UserNotification, Long> {
-    List<UserNotification> findTop20ByUserIdOrderByCreatedAtDescIdDesc(Integer userId);
+    org.springframework.data.domain.Slice<UserNotification> findByUserIdOrderByCreatedAtDescIdDesc(
+            Integer userId, org.springframework.data.domain.Pageable pageable);
 
     long countByUserIdAndReadAtIsNull(Integer userId);
 

@@ -66,7 +66,7 @@ export default function Settings() {
   const { guard, isActive } = useActionGuard();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { token, username, setAuth } = useAuth();
+  const { username, rename } = useAuth();
   const requestedTab = searchParams.get("tab");
   const activeTab = ["profile", "privacy", "account"].includes(requestedTab) ? requestedTab : "profile";
   const [loading, setLoading] = useState(true);
@@ -86,7 +86,7 @@ export default function Settings() {
 
   const [vehicleSearch, setVehicleSearch] = useState("");
   const [expandedVehicleId, setExpandedVehicleId] = useState(null);
-  const [accountPrivacy, setAccountPrivacy] = useState(true);
+  const [accountPrivacy, setAccountPrivacy] = useState(false);
   const [vehicles, setVehicles] = useState([]);
   const [loadFailed, setLoadFailed] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -140,7 +140,7 @@ export default function Settings() {
           firstName: profileData.firstName || "",
           lastName: profileData.lastName || "",
         });
-        setAccountPrivacy(profileData.profilePublic !== false);
+        setAccountPrivacy(profileData.profilePublic === true);
         setVehicles(
           (vehiclesData || []).map((vehicle) => ({
             id: vehicle.id,
@@ -300,7 +300,7 @@ export default function Settings() {
         firstName: savedProfile.firstName || "",
         lastName: savedProfile.lastName || "",
       });
-      setAuth({ token: token || "", username: savedProfile.username || "" });
+      rename(savedProfile.username);
       pushToast("Perfil actualizado correctamente");
     } catch (saveError) {
       if (!isActive()) return;
@@ -347,64 +347,28 @@ export default function Settings() {
   const savePrivacy = () => guard(async () => {
     setSavingPrivacy(true);
     setError("");
-    let vehicleUpdates = [];
-
     try {
-      const accountResponse = await apiFetch("/api/users/privacy", {
-        method: "PUT",
-        body: { profilePublic: accountPrivacy },
+      const changes = vehicles.map(({ id, isPublic, showFuelData, showExpenses, showStatistics }) => ({
+        id, isPublic: Boolean(isPublic),
+        showFuelData: Boolean(isPublic && showFuelData),
+        showExpenses: Boolean(isPublic && showExpenses),
+        showStatistics: Boolean(isPublic && showStatistics),
+      }));
+      const response = await apiFetch("/api/users/privacy", {
+        method: "PUT", body: { profilePublic: accountPrivacy, vehicles: changes },
       });
-
-      if (!accountResponse.ok) {
-        const errorData = await accountResponse.json().catch(() => ({}));
-        throw new Error(errorData.message || "No se pudo guardar la privacidad de la cuenta");
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        throw new Error(error.message || "No se pudo guardar la privacidad");
       }
-
-      vehicleUpdates = vehicles.map((vehicle) => {
-        const isPublic = Boolean(vehicle.isPublic);
-        const payload = {
-          isPublic,
-          showFuelData: isPublic ? Boolean(vehicle.showFuelData) : false,
-          showExpenses: isPublic ? Boolean(vehicle.showExpenses) : false,
-          showStatistics: isPublic ? Boolean(vehicle.showStatistics) : false,
-        };
-
-        return apiFetch(`/api/vehicles/${vehicle.id}`, {
-          method: "PUT",
-          body: payload,
-        }).then(async (response) => {
-          if (!response.ok) {
-            const errorData = await response.json().catch(() => ({}));
-            throw new Error(errorData.message || `No se pudo guardar el vehículo ${vehicle.brand} ${vehicle.model}`);
-          }
-          return response.json();
-        });
-      });
-
-      const updatedVehicles = await Promise.all(vehicleUpdates);
       if (!isActive()) return;
-
-      setVehicles(
-        updatedVehicles.map((vehicle) => ({
-          id: vehicle.id,
-          brand: vehicle.brand,
-          model: vehicle.model,
-          year: vehicle.year,
-          isPublic: Boolean(vehicle.isPublic),
-          showFuelData: Boolean(vehicle.showFuelData),
-          showExpenses: Boolean(vehicle.showExpenses),
-          showStatistics: Boolean(vehicle.showStatistics),
-        }))
-      );
-
+      setVehicles(vehicles.map((vehicle, i) => ({ ...vehicle, ...changes[i] })));
       pushToast("Privacidad actualizada correctamente");
     } catch (saveError) {
       if (!isActive()) return;
       setError(saveError.message || "No se pudo guardar la privacidad");
       pushToast(saveError.message || "No se pudo guardar la privacidad", "error");
     } finally {
-      // Report the first error immediately, but keep the operation locked until every write settles.
-      await Promise.allSettled(vehicleUpdates);
       setSavingPrivacy(false);
     }
   })();
@@ -582,10 +546,11 @@ export default function Settings() {
 
                         <div className="mt-4">
                           <Toggle
+                            disabled={savingPrivacy}
                             checked={accountPrivacy}
                             onChange={setAccountPrivacy}
                             label={accountPrivacy ? "Cuenta pública" : "Cuenta privada"}
-                            hint="Cuando está desactivado, tu perfil no aparecerá en vistas públicas."
+                            hint="Tu nombre y apellidos no se publican. La visibilidad de cada vehículo se configura por separado."
                           />
                         </div>
                       </div>
@@ -654,6 +619,7 @@ export default function Settings() {
                                     <div className="border-t border-white/10 px-4 py-4 sm:px-5">
                                       <div className="grid gap-3">
                                         <Toggle
+                                          disabled={savingPrivacy}
                                           checked={vehicle.isPublic}
                                           onChange={(checked) => handleVehicleChange(vehicle.id, "isPublic", checked)}
                                           label="Vehículo público"
@@ -662,7 +628,7 @@ export default function Settings() {
 
                                         <Toggle
                                           checked={vehicle.showFuelData}
-                                          disabled={secondaryDisabled}
+                                          disabled={savingPrivacy || secondaryDisabled}
                                           onChange={(checked) => handleVehicleChange(vehicle.id, "showFuelData", checked)}
                                           label="Mostrar repostajes"
                                           hint="Permite hacer públicos los repostajes asociados al vehículo, como historial de repostajes y consumos medios."
@@ -670,7 +636,7 @@ export default function Settings() {
 
                                         <Toggle
                                           checked={vehicle.showExpenses}
-                                          disabled={secondaryDisabled}
+                                          disabled={savingPrivacy || secondaryDisabled}
                                           onChange={(checked) => handleVehicleChange(vehicle.id, "showExpenses", checked)}
                                           label="Mostrar gastos"
                                           hint="Permite hacer públicos los gastos asociados al vehículo"
@@ -678,7 +644,7 @@ export default function Settings() {
 
                                         <Toggle
                                           checked={vehicle.showStatistics}
-                                          disabled={secondaryDisabled}
+                                          disabled={savingPrivacy || secondaryDisabled}
                                           onChange={(checked) => handleVehicleChange(vehicle.id, "showStatistics", checked)}
                                           label="Mostrar estadísticas y rankings"
                                           hint="Permite compartir estadísticas y participar en rankings. Para aparecer en ellos también debes compartir los repostajes."

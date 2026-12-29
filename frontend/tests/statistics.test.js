@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildFuelingRows, summarizeConsumption } from "../src/utils/consumption.js";
-import { summarizeTrips, formatDrivingTime, buildStatisticsSeries, selectStatisticsPoints, monthlyConsumption, spendingBreakdown } from "../src/utils/statistics.js";
+import { reportDateRange, summarizeTrips, formatDrivingTime, buildStatisticsSeries, selectStatisticsPoints, monthlyConsumption, spendingBreakdown } from "../src/utils/statistics.js";
 
 const vehicle = { vehicleType: "car", vehicleEnergyType: "diesel" };
 const fueling = (id, date, distance, liters, priceTotal, refueling = "complete", fuelType = "diesel") => ({ id, date, distance, liters, priceTotal, refueling, fuelType, odometer: 1000 + distance });
@@ -98,10 +98,53 @@ test("TRIP pondera por tiempo y exige ciclos completos para las tasas horarias",
     { ...fueling(3, "2026-01-03", 200, 10, 16), drivingMinutes: 120 },
   ];
   const summary = () => summarizeTrips(buildFuelingRows(entries, "car"), vehicle);
-  assert.deepEqual(summary(), { minutes: 180, speed: 250 / 3, consumption: 5, cost: 8 });
+  assert.deepEqual(summary(), { minutes: 180, verifiedMinutes: 180, speed: 250 / 3, consumption: 5, cost: 8 });
   assert.equal(formatDrivingTime(755), "12 h 35 min");
   delete entries[1].drivingMinutes;
-  assert.deepEqual(summary(), { minutes: 120, speed: 100, consumption: null, cost: null });
+  assert.deepEqual(summary(), { minutes: 120, verifiedMinutes: 0, speed: 100, consumption: null, cost: null });
   delete entries[2].drivingMinutes;
   assert.equal(summary().minutes, 0);
+});
+
+test("TRIP separa energía, horas agrícolas y ciclos que empiezan antes del filtro", () => {
+  const rows = buildFuelingRows([
+    fueling(1, "2026-01-01", 0, 40, 60, "initial"),
+    { ...fueling(2, "2026-01-02", 50, 5, 8, "partial"), drivingMinutes: 60 },
+    { ...fueling(3, "2026-01-03", 40, 8, 2, "complete", "electricity"), drivingMinutes: 45 },
+    { ...fueling(4, "2026-01-04", 200, 10, 16), drivingMinutes: 120 },
+  ], "car");
+  const trips = summarizeTrips(rows, vehicle, { from: "2026-01-03" });
+  assert.equal(trips.verifiedMinutes, 180);
+  assert.equal(trips.minutes, 120);
+  assert.equal(summarizeTrips(rows, { ...vehicle, vehicleType: "agricultural" }).minutes, 0);
+  assert.equal(summarizeTrips(rows, { ...vehicle, vehicleEnergyType: "electric" }).minutes, 45);
+});
+
+test("el intervalo del PDF incluye gastos anteriores, posteriores y sin repostajes", () => {
+  const expenses = [{date: "2026-12-01"}, {date: "2026-01-01"}];
+  const expected = {startDate: "2026-01-01", endDate: "2026-12-01"};
+  assert.deepEqual(reportDateRange([], expenses), expected);
+  assert.deepEqual(reportDateRange([{date: "2026-03-01"}], expenses), expected);
+});
+
+test("un lleno sin distancia no arrastra cantidad al siguiente ciclo", () => {
+  const rows = buildFuelingRows([
+    fueling(1, "2026-01-01", 0, 40, 60, "initial"),
+    fueling(2, "2026-01-02", 0, 10, 15),
+    fueling(3, "2026-01-03", 100, 10, 15),
+  ], "car");
+  assert.equal(rows[1].displayState, "start");
+  assert.equal(rows[2].displayConsumption, 10);
+});
+
+test("la gráfica conserva los ciclos del servidor y no mezcla GLP con gasolina", () => {
+  const rows = buildFuelingRows([
+    { ...fueling(4, "2026-03-01", 100, 8, 12, "complete", "glp"), displayState: "verified",
+      verifiedDistance: 200, verifiedQuantity: 18, verifiedPrice: 24, verifiedMinutes: 180, drivingMinutes: 60 },
+    { ...fueling(5, "2026-03-02", 100, 3, 5, "complete", "gasoline_95"), displayState: "start", drivingMinutes: 60 },
+  ], "car");
+  const lpg = { vehicleType: "car", vehicleEnergyType: "glp" };
+  assert.equal(buildStatisticsSeries(rows, lpg).consumption[0].value, 9);
+  assert.equal(summarizeTrips(rows, lpg).consumption, 6);
+  assert.equal(summarizeTrips(rows, lpg).minutes, 60);
 });

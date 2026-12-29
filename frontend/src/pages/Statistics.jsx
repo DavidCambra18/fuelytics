@@ -1,4 +1,4 @@
-import { formatDrivingTime, summarizeTrips } from "../utils/statistics.js";
+import { formatDrivingTime, reportDateRange, summarizeTrips } from "../utils/statistics.js";
 import { loadRequest } from "../utils/loadRequest";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useOutletContext } from "react-router-dom";
@@ -10,7 +10,7 @@ import { Button } from "../components/ui/button";
 import { Field, Input } from "../components/ui/field";
 import CustomSelect from "../components/CustomSelect";
 import ExportReportModal from "../components/ExportReportModal";
-import { buildFuelingRows, summarizeConsumption } from "../utils/consumption";
+import { buildFuelingRows, getVehicleMeasurement, summarizeConsumption } from "../utils/consumption";
 import { buildStatisticsSeries, selectStatisticsPoints, monthlyConsumption, spendingBreakdown } from "../utils/statistics";
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, BarElement, ArcElement, Tooltip, Filler } from "chart.js";
 import { Line, Bar, Doughnut } from "react-chartjs-2";
@@ -45,13 +45,22 @@ export default function Statistics() {
   const expensesRetrying = useRef(false);
   const expensesRetryRef = useRef(null);
   const expensesMetricRef = useRef(null);
-  const consumptionUnit = getConsumptionUnit(selectedVehicle.vehicleType, selectedVehicle.vehicleEnergyType);
+  const [source, setSource] = useState("");
+  const allRows = useMemo(() => buildFuelingRows(fuelings, selectedVehicle.vehicleType), [fuelings, selectedVehicle.vehicleType]);
+  const sources = useMemo(() => [...new Set(allRows.map(row => row.measurement))], [allRows]);
+  const primary = getVehicleMeasurement(selectedVehicle.vehicleEnergyType);
+  const activeSource = sources.includes(source) ? source : sources.includes(primary) ? primary : sources[0] || primary;
+  const sourceNames = { electricity: "Electricidad", hydrogen: "Hidrógeno", mass: "GNC", liquid: selectedVehicle.vehicleEnergyType.includes("diesel") ? "Diésel" : "Gasolina", lpg: "GLP", ethanol: "E85" };
+  const energy = { electricity: "electric", hydrogen: "hydrogen", mass: "gnc", liquid: "gasoline", lpg: "glp", ethanol: "ethanol" }[activeSource];
+  const chartVehicle = useMemo(() => ({ vehicleType: selectedVehicle.vehicleType, vehicleEnergyType: energy }), [selectedVehicle.vehicleType, energy]);
+  const fuelingRows = useMemo(() => allRows.filter(row => row.measurement === activeSource), [allRows, activeSource]);
+  const consumptionUnit = getConsumptionUnit(selectedVehicle.vehicleType, energy);
   const distanceUnit = getOdometerUnit(selectedVehicle.vehicleType);
-  const electric = selectedVehicle.vehicleEnergyType === "electric";
+  const electric = energy === "electric";
   const entriesLabel = electric ? "recargas" : "repostajes";
-  const energyLabel = electric ? "Electricidad" : "Combustible";
-  const quantityUnit = getQuantityUnit(selectedVehicle.vehicleEnergyType);
-  const unitPriceLabel = getUnitPriceLabel(selectedVehicle.vehicleEnergyType);
+  const energyLabel = sources.length > 1 ? "Todas las energías" : electric ? "Electricidad" : "Combustible";
+  const quantityUnit = getQuantityUnit(energy);
+  const unitPriceLabel = getUnitPriceLabel(energy);
   const costRateLabel = selectedVehicle.vehicleType === "agricultural" ? "Coste por hora" : "Coste por 100 km";
   const costUnit = selectedVehicle.vehicleType === "agricultural" ? "€/h" : "€/100 km";
   const invalidRange = !!(from && to && from > to);
@@ -62,7 +71,7 @@ export default function Statistics() {
     loadRequest({
       signal: controller.signal,
       load: async () => {
-        const response = await apiFetch(`/api/fuelings/vehicle/${selectedVehicle.id}`, { signal: controller.signal });
+        const response = await apiFetch(`/api/fuelings/vehicle/${selectedVehicle.id}/statistics`, { signal: controller.signal });
         if (!response.ok) throw new Error("No se pudieron cargar las estadísticas");
         return response.json();
       },
@@ -81,7 +90,7 @@ export default function Statistics() {
       await loadRequest({
         signal: controller.signal,
         load: async () => {
-          const response = await apiFetch(`/api/expenses/vehicle/${selectedVehicle.id}`, { signal: controller.signal });
+          const response = await apiFetch(`/api/expenses/vehicle/${selectedVehicle.id}/statistics`, { signal: controller.signal });
           if (!response.ok) throw new Error("No se pudo cargar el reparto de gastos. Los datos de combustible siguen disponibles.");
           return response.json();
         },
@@ -100,13 +109,12 @@ export default function Statistics() {
     if (selectedMetric === "spending") (expensesError ? expensesRetryRef : expensesMetricRef).current?.focus({ preventScroll: true });
   }, [expensesLoading, expensesError, selectedMetric]);
 
-  const fuelingRows = useMemo(() => buildFuelingRows(fuelings, selectedVehicle.vehicleType), [fuelings, selectedVehicle.vehicleType]);
-  const trips = summarizeTrips(fuelingRows, selectedVehicle, range);
-  const summary = useMemo(() => summarizeConsumption(fuelingRows, selectedVehicle), [fuelingRows, selectedVehicle]);
-  const series = useMemo(() => buildStatisticsSeries(fuelingRows, selectedVehicle), [fuelingRows, selectedVehicle]);
+  const trips = useMemo(() => summarizeTrips(fuelingRows, chartVehicle, range), [fuelingRows, chartVehicle, range]);
+  const summary = useMemo(() => summarizeConsumption(fuelingRows, chartVehicle), [fuelingRows, chartVehicle]);
+  const series = useMemo(() => buildStatisticsSeries(fuelingRows, chartVehicle), [fuelingRows, chartVehicle]);
   const years = useMemo(() => [...new Set(fuelingRows.map((row) => row.date?.slice(0, 4)).filter(Boolean))].sort().reverse(), [fuelingRows]);
   const year = selectedYear || years[0] || String(new Date().getFullYear());
-  const months = useMemo(() => monthlyConsumption(fuelingRows, selectedVehicle, year, range), [fuelingRows, selectedVehicle, year, range]);
+  const months = useMemo(() => monthlyConsumption(fuelingRows, chartVehicle, year, range), [fuelingRows, chartVehicle, year, range]);
   const spending = useMemo(() => spendingBreakdown(fuelings, expenses, range), [fuelings, expenses, range]);
   const points = useMemo(() => selectStatisticsPoints(series[selectedMetric] || [], { count: pointCount, ...range }), [series, selectedMetric, pointCount, range]);
   const isMonthly = selectedMetric === "monthly";
@@ -160,10 +168,7 @@ export default function Statistics() {
     { key: "fuelPrice", label: electric ? "Precio medio por kWh" : "Precio medio combustible", value: summary.verifiedCycles ? `${number(summary.averageUnitPrice, 3)} ${unitPriceLabel}` : "—", note: `Media ponderada por la cantidad de ${quantityUnit}` },
   ];
   const recentFuelings = useMemo(() => [...fuelingRows].reverse().slice(0, 5), [fuelingRows]);
-  const exportDateRange = useMemo(() => {
-    const dates = fuelings.map((fueling) => fueling.date).filter(Boolean).sort();
-    return dates.length ? { startDate: dates[0], endDate: dates.at(-1) } : {};
-  }, [fuelings]);
+  const exportDateRange = useMemo(() => expensesError ? {} : reportDateRange(fuelings, expenses), [fuelings, expenses, expensesError]);
   const chartDescription = isSpending ? `${energyLabel} y otros gastos registrados. Los porcentajes se calculan sobre el total del periodo.`
     : isMonthly ? `Consumo ponderado por la distancia recorrida. Los registros parciales se incluyen en el mes en que se cierra el ciclo con ${electric ? "una recarga completa" : "un repostaje completo"}. Un mes sin datos no equivale a consumo cero.`
       : selectedMetric === "distance" ? `Diferencia de ${distanceUnit === "h" ? "horas" : "kilómetros"} registrada entre ${entriesLabel}. No es una estimación de autonomía.`
@@ -174,10 +179,18 @@ export default function Statistics() {
       <Surface as="article" className="fl-workspace">
         <header className="fl-workspace-heading">
           <div><h2 className="fl-page-title">Estadísticas</h2><p className="fl-supporting mt-3">Explora la evolución del consumo y descubre cómo se reparte el coste de tu vehículo.</p></div>
-          <Button type="button" variant="outline" disabled={loading || !!error} onClick={() => setExportTarget({ reportType: "summary", vehicle: selectedVehicle })} aria-label="Exportar resumen"><Download aria-hidden="true" />Exportar resumen</Button>
+          <Button type="button" variant="outline" disabled={loading || expensesLoading || !!error} onClick={() => setExportTarget({ reportType: "summary", vehicle: selectedVehicle })} aria-label="Exportar resumen"><Download aria-hidden="true" />Exportar resumen</Button>
         </header>
         {error ? <div role="alert" className="fl-feedback-error">{error}</div> : null}
         {loading ? <div role="status" className="fl-expense-state">Cargando estadísticas...</div> : !error ? <>
+          {sources.length > 1 && <div className="my-4 space-y-2">
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Fuente de energía">
+              {sources.map(key => <Button key={key} type="button" aria-pressed={key === activeSource}
+                variant={key === activeSource ? "secondary" : "outline"}
+                onClick={() => { setSource(key); setSelectedYear(""); }}>{sourceNames[key]}</Button>)}
+            </div>
+            <p className="fl-supporting">Consumo, TRIP e historial de {sourceNames[activeSource].toLowerCase()}. El reparto de gastos y el PDF incluyen todas las energías.</p>
+          </div>}
           <div className="fl-statistics-tabs" role="group" aria-label="Métrica de la gráfica">
             {Object.entries(metricInfo).map(([key, info]) => <Button key={key} ref={key === "spending" ? expensesMetricRef : undefined} variant={key === selectedMetric ? "secondary" : "ghost"} aria-pressed={key === selectedMetric} onClick={() => setSelectedMetric(key)}>{info.label}</Button>)}
           </div>
@@ -234,7 +247,7 @@ export default function Statistics() {
               <div><dt className="fl-data-label">Coste por hora</dt><dd className="fl-data-value">{number(trips.cost)} €/h</dd></div>
             </>}
           </dl>
-          <p className="fl-supporting">El consumo y el coste por hora solo incluyen ciclos verificados cerrados en el periodo con tiempo en todos los trayectos.</p>
+          <p className="fl-supporting">{trips.verifiedMinutes > 0 ? <>Consumo y coste calculados sobre <strong>{formatDrivingTime(trips.verifiedMinutes)}</strong> de ciclos completos cerrados en el periodo, incluidos los tramos anteriores al filtro.</> : "El consumo y el coste por hora aparecerán cuando registres el tiempo de todos los tramos de un ciclo completo."}</p>
         </Surface>
       )}
 
@@ -243,7 +256,7 @@ export default function Statistics() {
           <div>
             <h3 className="fl-section-title">{electric ? "Últimas recargas" : "Últimos repostajes"}</h3>
           </div>
-          {!loading && !error ? <p className="fl-ledger-count">{fuelings.length} registros</p> : null}
+          {!loading && !error ? <p className="fl-ledger-count">{fuelingRows.length} registros</p> : null}
         </div>
 
         {loading ? <div role="status" className="fl-expense-state">Cargando historial de {entriesLabel}...</div> : error ? (

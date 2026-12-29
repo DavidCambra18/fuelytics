@@ -22,10 +22,11 @@ import {
   TIRE_TYPE_OPTIONS,
   formatRefuelingType,
   formatFuelType,
-  getConsumptionUnit,
+  getConsumptionUnitForFuel,
   getDefaultFuelType,
   getFuelOptionsForEnergy,
   getQuantityUnitForFuel,
+  getOdometerLabel,
   getOdometerUnit,
 } from "../utils/vehicleLabels";
 import {
@@ -132,7 +133,9 @@ export default function Fuelings() {
   const entryLabel = electric ? "recarga" : "repostaje";
   const historyLabel = electric ? "Recargas" : "Repostajes";
   const newLabel = electric ? "Nueva recarga" : "Nuevo repostaje";
-  const refuelingOptions = electric ? REFUELING_TYPE_OPTIONS.map((option) => ({
+  const agricultural = selectedVehicle?.vehicleType === "agricultural";
+  const charging = formData.fuelType === "electricity";
+  const refuelingOptions = charging ? REFUELING_TYPE_OPTIONS.map((option) => ({
     ...option, label: formatRefuelingType(option.value, true),
   })) : REFUELING_TYPE_OPTIONS;
   const fuelOptions = getFuelOptionsForEnergy(selectedVehicle?.vehicleEnergyType);
@@ -189,8 +192,14 @@ export default function Fuelings() {
   const handleSubmit = guard(async (e) => {
     e.preventDefault();
     if (submitting) return;
+    if (Number(formData.liters) > 0 && Number(formData.priceTotal) / Number(formData.liters) >= 99.9995) {
+      setFormError({ message: "Comprueba el importe y la cantidad.", fields: {
+        priceTotal: "El precio por unidad no puede superar 99,999 €.",
+      } });
+      return;
+    }
     const drivingMinutes = Number(formData.tripHours) * 60 + Number(formData.tripMinutes);
-    if (!drivingMinutes && (formData.tripHours !== "" || formData.tripMinutes !== "")) {
+    if (!agricultural && !drivingMinutes && (formData.tripHours !== "" || formData.tripMinutes !== "")) {
       setFormError({ message: "Indica al menos un minuto de conducción o deja ambos campos vacíos.", fields: {} });
       return;
     }
@@ -216,7 +225,7 @@ export default function Fuelings() {
         trailer: formData.trailer,
         heating: formData.heating,
         boardConsumption: toNumber(formData.boardConsumption),
-        drivingMinutes: drivingMinutes || null,
+        drivingMinutes: agricultural ? editingFueling?.drivingMinutes ?? null : drivingMinutes || null,
         averageSpeed: toNumber(formData.averageSpeed),
         notes: formData.notes,
       };
@@ -371,6 +380,8 @@ export default function Fuelings() {
         ) : (
           <div className="fl-fueling-records">
             {currentFuelings.map((fueling) => {
+              const chargingRow = fueling.fuelType === "electricity";
+              const pending = fueling.displayState === "estimated";
               const liters = Number(fueling.liters) || 0;
               const distance = Number(fueling.distance) || 0;
               const priceTotal = Number(fueling.priceTotal) || 0;
@@ -383,19 +394,20 @@ export default function Fuelings() {
               const displayLabel =
                 fueling.displayState === "verified"
                   ? "Consumo verificado"
+                  : pending ? "Ciclo pendiente"
                   : fueling.displayState === "partial"
-                    ? "Sin consumo"
+                    ? "Sin referencia inicial"
                     : "Inicio de ciclo";
               const displayTone =
                 fueling.displayState === "verified"
                   ? "border-emerald-400/20 bg-emerald-400/10 text-emerald-100"
-                  : fueling.displayState === "partial"
+                  : pending
                     ? "border-slate-500/20 bg-slate-500/10 text-slate-200"
                     : "border-white/10 bg-white/5 text-slate-200";
               const displayIcon =
                 fueling.displayState === "verified"
                   ? Gauge
-                  : fueling.displayState === "partial"
+                  : pending
                     ? CircleAlert
                     : Fuel;
               const DisplayIcon = displayIcon;
@@ -432,7 +444,7 @@ export default function Fuelings() {
 
                   <div className="fl-fueling-data">
                     <div>
-                      <p className="fl-data-label">{electric ? "Energía" : "Combustible"}</p>
+                      <p className="fl-data-label">{chargingRow ? "Energía" : "Combustible"}</p>
                       <p className="fl-data-value">{formatFuelType(fueling.fuelType)}</p>
                     </div>
 
@@ -460,8 +472,8 @@ export default function Fuelings() {
                     </div>
 
                     <div>
-                      <p className="fl-data-label">{electric ? "Recarga" : "Repostaje"}</p>
-                      <p className="fl-data-value">{formatRefuelingType(fueling.refueling, electric)}</p>
+                      <p className="fl-data-label">{chargingRow ? "Recarga" : "Repostaje"}</p>
+                      <p className="fl-data-value">{formatRefuelingType(fueling.refueling, chargingRow)}</p>
                     </div>
 
                     <div>
@@ -473,16 +485,16 @@ export default function Fuelings() {
                       {fueling.displayState === "verified" ? (
                         <p className="mt-2 text-white font-medium">
                           {displayedConsumption !== null
-                            ? `${displayedConsumption} ${getConsumptionUnit(selectedVehicle?.vehicleType, selectedVehicle?.vehicleEnergyType)}`
+                            ? `${displayedConsumption} ${getConsumptionUnitForFuel(selectedVehicle?.vehicleType, fueling.fuelType)}`
                             : "Pendiente"}
                         </p>
-                      ) : fueling.displayState === "partial" ? (
+                      ) : pending ? (
                         <p className="fl-supporting mt-2">Pendiente de cerrar ciclo</p>
                       ) : null}
                     </div>
                   </div>
 
-                  {fueling.drivingMinutes > 0 && (
+                  {!agricultural && fueling.drivingMinutes > 0 && (
                     <p className="fl-supporting mt-3">
                       TRIP · {formatDrivingTime(fueling.drivingMinutes)}
                       {distance > 0 && getOdometerUnit(selectedVehicle?.vehicleType) === "km" &&
@@ -491,23 +503,25 @@ export default function Fuelings() {
                   )}
                   <details className="fl-calculation-note">
                     <summary>Sobre este cálculo</summary>
-                    {fueling.displayState === "partial" ? (
+                    {pending ? (
                         <div className="mt-3 rounded-2xl border border-dashed border-slate-500/30 bg-slate-950/40 p-3 text-sm text-slate-300">
                           <div className="flex items-center gap-2 text-slate-100">
                             <Sparkles className="h-4 w-4 text-amber-300" strokeWidth={2.2} />
                             <span className="font-semibold">Consumo pendiente de cerrar ciclo</span>
                           </div>
                           <p className="mt-2 leading-6 text-slate-400">
-                            El consumo verificado aparecerá al cerrar el ciclo con {electric ? "una recarga completa" : "un repostaje completo"}.
+                            El consumo verificado aparecerá al cerrar el ciclo con {chargingRow ? "una recarga completa" : "un repostaje completo"}.
                           </p>
                         </div>
                     ) : null}
                   <p className="fl-supporting mt-2">
                     {fueling.displayState === "verified"
                       ? "Este valor cierra el ciclo anterior con la regla lleno a lleno."
-                      : fueling.displayState === "partial"
+                      : pending
                         ? "Este registro no muestra consumo. El cálculo real aparecerá cuando se cierre el ciclo con un lleno."
-                        : "Este registro sirve como inicio de seguimiento y no genera consumo exacto."}
+                        : fueling.displayState === "partial"
+                          ? "Falta un registro inicial o un lleno previo de esta energía."
+                          : "Este registro inicia un ciclo. Solo se calcula el consumo si hay distancia acumulada."}
                   </p>
                   </details>
 
@@ -591,7 +605,7 @@ export default function Fuelings() {
         <DialogFrame dialogRef={formDialogRef} titleId={formDialogTitleId} title={editingFueling ? `Editar ${entryLabel}` : newLabel} description={`${selectedVehicle.brand} ${selectedVehicle.model}`} onClose={closeFormDialog} className="fl-fueling-dialog">
             <form onSubmit={handleSubmit} aria-busy={submitting} className="space-y-6">
               <FormErrorSummary message={formError?.message} fields={formError?.fields || {}} prefix="fueling" />
-              <fieldset className="fl-vehicle-fieldset"><legend>{electric ? "Datos de la recarga" : "Datos del repostaje"}</legend>
+              <fieldset className="fl-vehicle-fieldset"><legend>{charging ? "Datos de la recarga" : "Datos del repostaje"}</legend>
               <div className="fl-form-grid">
                 <div>
                   <label htmlFor="fueling-date" className="fl-label mb-2 block">Fecha</label>
@@ -606,9 +620,10 @@ export default function Fuelings() {
                   />
                 </div>
                 <div>
-                  <label htmlFor="fueling-odometer" className="fl-label mb-2 block">Odómetro ({getOdometerUnit(selectedVehicle?.vehicleType)})</label>
+                  <label htmlFor="fueling-odometer" className="fl-label mb-2 block">{getOdometerLabel(selectedVehicle?.vehicleType)} ({getOdometerUnit(selectedVehicle?.vehicleType)})</label>
                   <Input
                     type="number"
+                    min="0" max="2147483647" step="1"
                     {...fieldProps("odometer")}
                     name="odometer"
                     value={formData.odometer}
@@ -620,7 +635,7 @@ export default function Fuelings() {
 
               <div className="fl-form-grid">
                 <div>
-                  <label htmlFor="fueling-refueling" className="fl-label mb-2 block">Tipo de {entryLabel}</label>
+                  <label htmlFor="fueling-refueling" className="fl-label mb-2 block">Tipo de {charging ? "recarga" : "repostaje"}</label>
                   <CustomSelect
                     appearance="atlantic"
                     options={refuelingOptions}
@@ -632,7 +647,7 @@ export default function Fuelings() {
                   />
                 </div>
                 <div>
-                  <label htmlFor="fueling-fuelType" className="fl-label mb-2 block">{electric ? "Tipo de energía" : "Tipo de combustible"}</label>
+                  <label htmlFor="fueling-fuelType" className="fl-label mb-2 block">{fuelOptions.some(option => option.value === "electricity") ? "Tipo de energía" : "Tipo de combustible"}</label>
                   <CustomSelect
                     appearance="atlantic"
                     options={fuelOptions.length > 0 ? fuelOptions : FUEL_TYPE_OPTIONS}
@@ -650,7 +665,7 @@ export default function Fuelings() {
                   <label htmlFor="fueling-distance" className="fl-label mb-2 block">Distancia ({getOdometerUnit(selectedVehicle?.vehicleType)})</label>
                   <Input
                     type="number"
-                    step="0.1"
+                    step="0.01" min="0" max="9999.99"
                     {...fieldProps("distance")}
                     name="distance"
                     value={formData.distance}
@@ -664,6 +679,7 @@ export default function Fuelings() {
                   <Input
                     type="number"
                     step="0.01"
+                    min="0.01" max="9999.99"
                     {...fieldProps("liters")}
                     name="liters"
                     value={formData.liters}
@@ -677,6 +693,7 @@ export default function Fuelings() {
                   <Input
                     type="number"
                     step="0.01"
+                    min="0" max="999999.99"
                     {...fieldProps("priceTotal")}
                     name="priceTotal"
                     value={formData.priceTotal}
@@ -718,11 +735,11 @@ export default function Fuelings() {
 
               <details className="rounded-xl border p-4" open={Boolean(formData.tripHours !== "" || formData.tripMinutes !== "" || formData.boardConsumption !== "" || formData.averageSpeed !== "")}>
                 <summary className="fl-label cursor-pointer">Datos del ordenador de a bordo</summary>
-                <fieldset className="my-4">
+                {!agricultural && <fieldset className="my-4">
                   <legend className="fl-label">Tiempo de conducción (opcional)</legend>
-                  <p className="fl-supporting mb-3">Tiempo del TRIP desde {electric ? "la última recarga" : "el último repostaje"}.</p>
+                  <p className="fl-supporting mb-3">Tiempo del TRIP desde {charging ? "la última recarga" : "el último repostaje"} de esta energía.</p>
                   <div className="grid grid-cols-2 gap-3">
-                    {[["tripHours", "Horas", 35791393], ["tripMinutes", "Minutos", 59]].map(([name, label, max]) => (
+                    {[["tripHours", "Horas", 9999], ["tripMinutes", "Minutos", 59]].map(([name, label, max]) => (
                       <label key={name} className="fl-label">
                         {label}
                         <Input type="number" inputMode="numeric" min="0" max={max} step="1"
@@ -731,25 +748,27 @@ export default function Fuelings() {
                       </label>
                     ))}
                   </div>
-                </fieldset>
+                </fieldset>}
                 <div className="fl-form-grid">
                   <div>
-                    <label htmlFor="fueling-boardConsumption" className="fl-label mb-2 block">Consumo display (opcional) <span className="text-muted-foreground">({getConsumptionUnit(selectedVehicle?.vehicleType, selectedVehicle?.vehicleEnergyType)})</span></label>
+                    <label htmlFor="fueling-boardConsumption" className="fl-label mb-2 block">Consumo indicado (opcional) <span className="text-muted-foreground">({getConsumptionUnitForFuel(selectedVehicle?.vehicleType, formData.fuelType)})</span></label>
                     <Input
                       type="number"
                       step="0.01"
+                      min="0" max="999.99"
                       {...fieldProps("boardConsumption")}
                       name="boardConsumption"
                       value={formData.boardConsumption}
                       onChange={handleInputChange}
                       className="fl-field"
-                      placeholder={getConsumptionUnit(selectedVehicle?.vehicleType, selectedVehicle?.vehicleEnergyType)}
+                      placeholder={getConsumptionUnitForFuel(selectedVehicle?.vehicleType, formData.fuelType)}
                     />
                   </div>
                   <div>
                     <label htmlFor="fueling-averageSpeed" className="fl-label mb-2 block">Velocidad promedio (opcional)</label>
                     <Input
                       type="number"
+                      min="0" max="500" step="1"
                       {...fieldProps("averageSpeed")}
                       name="averageSpeed"
                       value={formData.averageSpeed}

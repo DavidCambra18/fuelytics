@@ -8,6 +8,17 @@ import com.fuelytics.backend.dto.*;
 public class HistoryController {
     private final HistoryService history;
     public HistoryController(HistoryService history) { this.history = history; }
+    @GetMapping("/fuelings/vehicle/{id}/statistics")
+    public java.util.List<HistoryService.Statistic> statistics(@PathVariable Integer id, Principal principal) {
+        return history.statistics(id, principal.getName());
+    }
+
+    @GetMapping("/expenses/vehicle/{id}/statistics")
+    public java.util.List<com.fuelytics.backend.repository.ExpenseRepository.DailyCost> expenseSeries(
+            @PathVariable Integer id, Principal principal) {
+        return history.expenseSeries(id, principal.getName());
+    }
+
     @GetMapping("/fuelings/vehicle/{id}/page")
     public HistoryPage<FuelingHistoryRow> fuelings(@PathVariable Integer id, Principal principal,
             @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "15") int size) {

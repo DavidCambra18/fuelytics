@@ -34,6 +34,28 @@ public class HistoryService {
         if (email == null || !email.equals(vehicle.getUser().getEmail())) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No tienes permiso");
         return vehicle;
     }
+    public record Statistic(Integer id, LocalDate date, Integer odometer, String fuelType, RefuelingType refueling,
+            BigDecimal distance, BigDecimal liters, BigDecimal priceTotal, Integer drivingMinutes,
+            String displayState, BigDecimal displayConsumption, BigDecimal verifiedDistance,
+            BigDecimal verifiedQuantity, BigDecimal verifiedPrice, Long verifiedMinutes) {}
+
+    public List<Statistic> statistics(Integer id, String email) {
+        var vehicle = owner(id, email);
+        return FuelingHistory.readings(fuelings.findByVehicleIdOrderByDateDesc(id), vehicle.getVehicleType())
+                .stream().map(row -> {
+                    var f = row.entry();
+                    var c = row.cycle();
+                    return new Statistic(f.getId(), f.getDate(), f.getOdometer(), f.getFuelType().name(), f.getRefueling(),
+                            f.getDistance(), f.getLiters(), f.getPriceTotal(), f.getDrivingMinutes(), c.state(),
+                            c.consumption(), c.distance(), c.quantity(), c.price(), c.minutes());
+                }).toList();
+    }
+
+    public java.util.List<ExpenseRepository.DailyCost> expenseSeries(Integer id, String email) {
+        owner(id, email);
+        return expenses.dailyCosts(id);
+    }
+
     private PageRequest request(int page, int size) {
         if (page < 1 || size < 1 || size > 100 || (long) (page - 1) * size > Integer.MAX_VALUE) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La página debe ser positiva y el tamaño debe estar entre 1 y 100");
         return PageRequest.of(page - 1, size, Sort.by(Sort.Order.desc("date"), Sort.Order.desc("id")));

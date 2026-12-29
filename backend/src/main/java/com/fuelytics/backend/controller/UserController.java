@@ -1,6 +1,9 @@
 package com.fuelytics.backend.controller;
 
 import java.util.Map;
+import com.fuelytics.backend.security.BrowserSession;
+import jakarta.servlet.http.HttpServletRequest;
+import com.fuelytics.backend.dto.PublicUserProfileDTO;
 import java.security.Principal;
 
 import org.springframework.http.HttpStatus;
@@ -21,8 +24,24 @@ public class UserController {
 
     private final UserService userService;
 
-    public UserController(UserService userService) {
+    private final BrowserSession sessions;
+
+    public UserController(UserService userService, BrowserSession sessions) {
+        this.sessions = sessions;
         this.userService = userService;
+    }
+
+    @GetMapping("/session")
+    public ResponseEntity<?> session(HttpServletRequest request) {
+        Object identity = request.getAttribute(BrowserSession.ATTRIBUTE);
+        return ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore())
+                .body(identity == null ? Map.of() : identity);
+    }
+
+    @DeleteMapping("/session")
+    public ResponseEntity<Void> logout(HttpServletRequest request) {
+        if (!sessions.accepts(request)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        return ResponseEntity.noContent().header("Set-Cookie", sessions.cookie("", 0).toString()).build();
     }
 
     @PostMapping("/register")
@@ -47,7 +66,7 @@ public class UserController {
     }
 
     @GetMapping("/public/{username}")
-    public ResponseEntity<UserProfileDTO> getPublicProfile(@PathVariable String username, Principal principal) {
+    public ResponseEntity<PublicUserProfileDTO> getPublicProfile(@PathVariable String username, Principal principal) {
         String currentEmail = principal != null ? principal.getName() : null;
         return ResponseEntity.ok(userService.getPublicProfile(username, currentEmail));
     }

@@ -22,8 +22,8 @@ public class UserNotificationController {
     }
 
     @GetMapping
-    public UserNotificationService.Inbox getInbox(Principal principal) {
-        return notifications.getInbox(principal.getName());
+    public UserNotificationService.Inbox getInbox(Principal principal, @org.springframework.web.bind.annotation.RequestParam(defaultValue = "1") int page) {
+        return notifications.getInbox(principal.getName(), page);
     }
 
     @PutMapping("/{id}/read")

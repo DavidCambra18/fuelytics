@@ -38,6 +38,7 @@ class ExportUnicodeTest {
         charge.setLiters(new BigDecimal("12"));
         charge.setPriceTotal(new BigDecimal("3"));
         charge.setPricePerLiter(new BigDecimal("0.250"));
+        charge.setDrivingMinutes(755);
         when(users.findByEmail("owner@example.com")).thenReturn(owner);
         when(vehicles.findById(2)).thenReturn(Optional.of(vehicle));
         when(fuelings.findByVehicleIdOrderByDateDesc(2)).thenReturn(List.of(charge));
@@ -50,6 +51,8 @@ class ExportUnicodeTest {
             assertTrue(text.contains("Informe de recargas"));
             assertTrue(text.contains("Parcial"));
             assertTrue(text.contains("12 kWh"));
+            assertTrue(text.contains("TRIP"), text);
+            assertTrue(text.contains("12 h 35 min"), text);
             assertTrue(text.contains("€/kWh"));
         }
         try (var document = Loader.loadPDF(service.exportSummary(2, null, null, "owner@example.com").getBody())) {

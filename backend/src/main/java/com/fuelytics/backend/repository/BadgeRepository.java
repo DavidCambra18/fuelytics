@@ -6,4 +6,5 @@ import com.fuelytics.backend.entity.Badge;
 
 @Repository
 public interface BadgeRepository extends JpaRepository<Badge, Integer> {
+    java.util.Optional<Badge> findFirstByIconNameOrderByIdAsc(String iconName);
 }

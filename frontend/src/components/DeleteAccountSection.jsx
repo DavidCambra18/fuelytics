@@ -42,8 +42,6 @@ export default function DeleteAccountSection({ googleOnly = false, googleEnabled
     setError("");
     try {
       await apiJson(googleOnly ? "/api/auth/google/account" : "/api/users/account", { method: "DELETE", body: googleOnly ? googleProof : { password } });
-      localStorage.removeItem("token");
-      localStorage.removeItem("username");
       clearAuth();
       navigate("/login", { replace: true, state: { accountDeleted: true } });
     } catch (deleteError) {

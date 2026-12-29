@@ -69,6 +69,18 @@ export function spendingBreakdown(fuelings, expenses, range = {}) {
   return { total: totalCents / 100, categories };
 }
 
+export function reportDateRange(fuelings, expenses) {
+  let startDate = "", endDate = "";
+  for (const entries of [fuelings, expenses]) {
+    for (const { date } of entries) {
+      if (!date) continue;
+      if (!startDate || date < startDate) startDate = date;
+      if (date > endDate) endDate = date;
+    }
+  }
+  return { startDate, endDate };
+}
+
 export function formatDrivingTime(minutes) {
   return Math.floor(minutes / 60) + " h " + String(minutes % 60).padStart(2, "0") + " min";
 }
@@ -78,20 +90,21 @@ export function summarizeTrips(rows, vehicle, range = {}) {
   let minutes = 0, distance = 0, distanceMinutes = 0;
   let verifiedMinutes = 0, quantity = 0, cost = 0;
   for (const row of rows) {
-    if (!isWithinDates(row.date, range.from, range.to) || !(row.drivingMinutes > 0)) continue;
+    if (vehicle.vehicleType === "agricultural" || row.measurement !== measurement ||
+        !isWithinDates(row.date, range.from, range.to) || !(row.drivingMinutes > 0)) continue;
     minutes += row.drivingMinutes;
-    if (row.distance > 0 && vehicle.vehicleType !== "agricultural") {
+    if (row.distance > 0) {
       distance += Number(row.distance);
       distanceMinutes += row.drivingMinutes;
     }
-    if (row.measurement === measurement && row.verifiedMinutes > 0) {
+    if (row.verifiedMinutes > 0) {
       verifiedMinutes += row.verifiedMinutes;
       quantity += row.verifiedQuantity;
       cost += row.verifiedPrice;
     }
   }
   return {
-    minutes,
+    minutes, verifiedMinutes,
     speed: distanceMinutes ? distance * 60 / distanceMinutes : null,
     consumption: verifiedMinutes ? quantity * 60 / verifiedMinutes : null,
     cost: verifiedMinutes ? cost * 60 / verifiedMinutes : null,

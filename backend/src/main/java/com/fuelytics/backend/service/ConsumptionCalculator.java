@@ -2,7 +2,6 @@ package com.fuelytics.backend.service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.Comparator;
 import java.util.List;
 
 import org.springframework.stereotype.Component;
@@ -10,7 +9,6 @@ import org.springframework.stereotype.Component;
 import com.fuelytics.backend.entity.FuelEntry;
 import com.fuelytics.backend.entity.Vehicle;
 import com.fuelytics.backend.entity.enums.FuelType;
-import com.fuelytics.backend.entity.enums.RefuelingType;
 import com.fuelytics.backend.entity.enums.VehicleEnergyType;
 import com.fuelytics.backend.entity.enums.VehicleType;
 
@@ -25,54 +23,20 @@ public class ConsumptionCalculator {
     public ConsumptionSummary calculate(List<FuelEntry> entries, Vehicle vehicle,
             java.time.LocalDate startDate, java.time.LocalDate endDate) {
         Measurement measurement = measurementFor(vehicle.getVehicleEnergyType());
-        List<FuelEntry> sorted = entries.stream()
-                .filter(entry -> measurementFor(entry.getFuelType()) == measurement)
-                .sorted(Comparator
-                        .comparing(FuelEntry::getDate, Comparator.nullsLast(Comparator.naturalOrder()))
-                        .thenComparing(FuelEntry::getId, Comparator.nullsLast(Comparator.naturalOrder())))
-                .toList();
-
         BigDecimal verifiedDistance = BigDecimal.ZERO;
         BigDecimal verifiedQuantity = BigDecimal.ZERO;
         BigDecimal verifiedCost = BigDecimal.ZERO;
-        BigDecimal cycleDistance = BigDecimal.ZERO;
-        BigDecimal cycleQuantity = BigDecimal.ZERO;
-        BigDecimal cycleCost = BigDecimal.ZERO;
         int verifiedCycles = 0;
-        boolean hasBaseline = false;
-
-        for (FuelEntry entry : sorted) {
-            RefuelingType type = entry.getRefueling();
-
-            if (type == RefuelingType.initial || (!hasBaseline && type == RefuelingType.complete)) {
-                hasBaseline = true;
-                cycleDistance = BigDecimal.ZERO;
-                cycleQuantity = BigDecimal.ZERO;
-                cycleCost = BigDecimal.ZERO;
-                continue;
-            }
-
-            if (!hasBaseline) {
-                continue;
-            }
-
-            cycleDistance = cycleDistance.add(zeroIfNull(entry.getDistance()));
-            cycleQuantity = cycleQuantity.add(zeroIfNull(entry.getLiters()));
-            cycleCost = cycleCost.add(zeroIfNull(entry.getPriceTotal()));
-
-            if (type == RefuelingType.complete && cycleDistance.signum() > 0) {
-                if (entry.getDate() != null
-                        && (startDate == null || !entry.getDate().isBefore(startDate))
-                        && (endDate == null || !entry.getDate().isAfter(endDate))) {
-                    verifiedDistance = verifiedDistance.add(cycleDistance);
-                    verifiedQuantity = verifiedQuantity.add(cycleQuantity);
-                    verifiedCost = verifiedCost.add(cycleCost);
-                    verifiedCycles++;
-                }
-                cycleDistance = BigDecimal.ZERO;
-                cycleQuantity = BigDecimal.ZERO;
-                cycleCost = BigDecimal.ZERO;
-            }
+        for (var reading : FuelingHistory.readings(entries, vehicle.getVehicleType())) {
+            var date = reading.entry().getDate();
+            var cycle = reading.cycle();
+            if (measurementFor(reading.entry().getFuelType()) != measurement || !"verified".equals(cycle.state())
+                    || date == null || (startDate != null && date.isBefore(startDate))
+                    || (endDate != null && date.isAfter(endDate))) continue;
+            verifiedDistance = verifiedDistance.add(cycle.distance());
+            verifiedQuantity = verifiedQuantity.add(cycle.quantity());
+            verifiedCost = verifiedCost.add(cycle.price());
+            verifiedCycles++;
         }
 
         int factor = vehicle.getVehicleType() == VehicleType.agricultural ? 1 : 100;
@@ -91,7 +55,9 @@ public class ConsumptionCalculator {
                 averageUnitPrice);
     }
 
-    private Measurement measurementFor(VehicleEnergyType energyType) {
+    static Measurement measurementFor(VehicleEnergyType energyType) {
+        if (energyType == VehicleEnergyType.glp) return Measurement.LPG;
+        if (energyType == VehicleEnergyType.ethanol) return Measurement.ETHANOL;
         if (energyType == VehicleEnergyType.electric) {
             return Measurement.ELECTRICITY;
         }
@@ -104,7 +70,9 @@ public class ConsumptionCalculator {
         return Measurement.LIQUID;
     }
 
-    private Measurement measurementFor(FuelType fuelType) {
+    static Measurement measurementFor(FuelType fuelType) {
+        if (fuelType == FuelType.glp) return Measurement.LPG;
+        if (fuelType == FuelType.e85) return Measurement.ETHANOL;
         if (fuelType == FuelType.electricity) {
             return Measurement.ELECTRICITY;
         }
@@ -124,11 +92,9 @@ public class ConsumptionCalculator {
         return numerator.divide(denominator, scale, RoundingMode.HALF_UP);
     }
 
-    private BigDecimal zeroIfNull(BigDecimal value) {
-        return value == null ? BigDecimal.ZERO : value;
-    }
-
     public enum Measurement {
+        LPG,
+        ETHANOL,
         LIQUID,
         ELECTRICITY,
         HYDROGEN,

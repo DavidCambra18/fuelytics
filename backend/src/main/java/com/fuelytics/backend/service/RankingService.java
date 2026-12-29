@@ -22,15 +22,21 @@ public class RankingService {
         this.userRepository = userRepository;
     }
 
-    public List<RankingProjection> getGlobalRanking() {
-        return vehicleRepository.getGlobalRanking();
+    private org.springframework.data.domain.Pageable window(int page, int size) {
+        if (page < 1 || size < 1 || size > 100 || (long) page * size > Integer.MAX_VALUE)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Página o tamaño no válido");
+        return org.springframework.data.domain.PageRequest.of(page - 1, size);
     }
 
-    public List<RankingProjection> getFriendsRanking(String email) {
+    public List<RankingProjection> getGlobalRanking(int page, int size) {
+        return vehicleRepository.getGlobalRanking(window(page, size));
+    }
+
+    public List<RankingProjection> getFriendsRanking(String email, int page, int size) {
         User user = userRepository.findByEmail(email);
         if (user == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado");
         }
-        return vehicleRepository.getFriendsRanking(user.getId());
+        return vehicleRepository.getFriendsRanking(user.getId(), window(page, size));
     }
 }

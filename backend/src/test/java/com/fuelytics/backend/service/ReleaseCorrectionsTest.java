@@ -30,12 +30,19 @@ class ReleaseCorrectionsTest {
                 entry(1, "2026-01-01", RefuelingType.initial, "0", "40", "60"),
                 entry(2, "2026-01-20", RefuelingType.partial, "200", "20", "30"),
                 entry(3, "2026-02-01", RefuelingType.complete, "300", "25", "40")));
+        var records = fuelings.findByVehicleIdOrderByDateDesc(1);
+        records.get(1).setDrivingMinutes(120);
+        records.get(2).setDrivingMinutes(180);
         var service = new ExportService(vehicles, users, fuelings, expenses, new ConsumptionCalculator());
         byte[] bytes = service.exportSummary(1, LocalDate.of(2026,2,1), LocalDate.of(2026,2,28), owner.getEmail()).getBody();
         try (var pdf = Loader.loadPDF(bytes)) {
             String text = new PDFTextStripper().getText(pdf);
             assertTrue(text.matches("(?s).*Consumo medio[^\\r\\n]* 9(?:[\\r\\n]|$).*"), text);
             assertTrue(text.contains("Coste combustible 40"), text);
+            assertTrue(text.contains("Tiempo de conducción 3 h 00 min"), text);
+            assertTrue(text.contains("5 h 00 min"), text);
+            assertTrue(text.contains("Consumo por hora 9 L/h"), text);
+            assertTrue(text.contains("Coste por hora 14 €/h"), text);
             assertFalse(text.contains("Coste combustible 130"), text);
         }
     }

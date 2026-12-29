@@ -21,7 +21,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtService jwtService;
     private final UserRepository userRepository;
 
-    public JwtAuthenticationFilter(JwtService jwtService, UserRepository userRepository) {
+    private final BrowserSession sessions;
+
+    public JwtAuthenticationFilter(JwtService jwtService, UserRepository userRepository, BrowserSession sessions) {
+        this.sessions = sessions;
         this.jwtService = jwtService;
         this.userRepository = userRepository;
     }
@@ -34,29 +37,44 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         String authHeader = request.getHeader("Authorization");
 
-        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-            filterChain.doFilter(request, response);
+        boolean bearer = authHeader != null && authHeader.startsWith("Bearer ");
+        String path = request.getRequestURI().substring(request.getContextPath().length());
+        boolean login = path.equals("/api/users/login") || path.equals("/api/users/register")
+                || path.equals("/api/auth/google/login") || path.equals("/api/auth/google/register")
+                || path.equals("/api/auth/google/challenge") && request.getHeader("X-Fuelytics-User") == null;
+        boolean logout = path.equals("/api/users/session") && "DELETE".equals(request.getMethod());
+        String token = bearer ? authHeader.substring(7) : sessions.read(request);
+        if (!bearer && (login || logout)) token = null;
+        String expected = request.getHeader("X-Fuelytics-User");
+        if (token == null) {
+            if (expected != null && !login && !logout) response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            else filterChain.doFilter(request, response);
             return;
         }
 
-        String token = authHeader.substring(7);
-
-        if (!jwtService.isTokenValid(token)) {
-            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+        var session = jwtService.verifySession(token);
+        User user = session == null ? null : userRepository.findByEmail(session.email());
+        if (user == null || !session.userId().equals(user.getId())) {
+            // An expired cookie must not prevent anonymous visits to public pages.
+            if (!bearer && expected == null) filterChain.doFilter(request, response);
+            else response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             return;
         }
 
-        String email = jwtService.extractEmail(token);
-
-        User user = userRepository.findByEmail(email);
-        if (user == null || !jwtService.belongsToUser(token, user.getId())) {
-            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-            return;
+        if (!bearer) {
+            if (expected != null && !expected.equals(user.getId().toString())) {
+                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                return;
+            }
+            if (path.equals("/api/users/session")) {
+                request.setAttribute(BrowserSession.ATTRIBUTE,
+                        new BrowserSession.Identity(user.getId(), user.getUsername(), session.expiresAt()));
+            }
         }
 
         UsernamePasswordAuthenticationToken auth =
                 new UsernamePasswordAuthenticationToken(
-                        email,
+                        session.email(),
                         null,
                         Collections.emptyList()
                 );

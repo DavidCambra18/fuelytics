@@ -19,7 +19,7 @@ import { Input } from "../components/ui/field";
 const STEPS = [
   { label: "Correo", title: "Empieza con tu correo", description: "Lo usarás para acceder a tu cuenta de Fuelytics.", fields: ["email"] },
   { label: "Contraseña", title: "Protege tu cuenta", description: "Elige una contraseña y confírmala para continuar.", fields: ["password", "confirmPassword"] },
-  { label: "Perfil", title: "Un último paso", description: "Elige tu nombre de usuario. Tu nombre y apellido son opcionales.", fields: ["firstName", "lastName", "username"] },
+  { label: "Perfil", title: "Un último paso", description: "Tu nombre y apellido son opcionales. El perfil empieza como privado y puedes cambiarlo en Ajustes.", fields: ["firstName", "lastName", "username"] },
 ];
 
 const FIELDS = {

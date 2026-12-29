@@ -83,8 +83,10 @@ public class GasStationService {
         double effectiveRadiusKm = radiusKm != null && radiusKm > 0 ? radiusKm : defaultRadiusKm;
 
         List<GasStationDTO> stations = cached.stations().stream()
+                // Cheap latitude bound before the exact great-circle calculation.
+                .filter(s -> lat == null || lng == null || Math.abs(s.latitude - lat) <= effectiveRadiusKm / 110.0)
+                .filter(s -> s.priceFor(normalizedFuel) != null)
                 .map(station -> station.toDto(normalizedFuel, lat, lng))
-                .filter(dto -> dto.price() != null)
                 .filter(dto -> matchesArea(dto, municipio, provincia))
                 .filter(dto -> matchesRadius(dto, effectiveRadiusKm))
                 .sorted(Comparator

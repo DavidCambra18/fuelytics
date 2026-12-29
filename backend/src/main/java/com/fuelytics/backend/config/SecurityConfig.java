@@ -42,7 +42,7 @@ public class SecurityConfig {
                     .requestMatchers(HttpMethod.GET, "/api/auth/google/config").permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/auth/google/challenge", "/api/auth/google/login", "/api/auth/google/register").permitAll()
 
-                    .requestMatchers("/api/users/register", "/api/users/login", "/api/users/public/**", "/api/health", "/api/ranking").permitAll()
+                    .requestMatchers("/api/users/session", "/api/users/register", "/api/users/login", "/api/users/public/**", "/api/health", "/api/ranking").permitAll()
 
                     .requestMatchers("/api/users/check-username", "/api/users/check-email").permitAll()
 
@@ -57,11 +57,9 @@ public class SecurityConfig {
 
                     .requestMatchers("/api/users/**").authenticated()
 
-                    // .requestMatchers("/api/badges/**").authenticated()
+                    .requestMatchers("/api/vehicles/**").authenticated()
 
-                        .requestMatchers("/api/vehicles/**").authenticated()
-
-                        .anyRequest().authenticated())
+                    .anyRequest().authenticated())
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
@@ -78,7 +76,7 @@ public class SecurityConfig {
 
         CorsConfiguration appConfig = new CorsConfiguration();
 
-        appConfig.setAllowedOrigins(List.of(frontendUrl));
+        appConfig.setAllowedOrigins(List.of(frontendUrl.replaceAll("/+$", "")));
 
         appConfig.setAllowedMethods(List.of(
                 "GET",
@@ -87,8 +85,9 @@ public class SecurityConfig {
                 "DELETE",
                 "OPTIONS"));
 
-        appConfig.setAllowedHeaders(List.of("*"));
+        appConfig.setAllowedHeaders(List.of("Content-Type", "Authorization", "X-Fuelytics", "X-Fuelytics-User"));
 
+        appConfig.setExposedHeaders(List.of("Content-Disposition"));
         appConfig.setAllowCredentials(true);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

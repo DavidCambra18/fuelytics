@@ -37,8 +37,9 @@ export default function NotificationBell({ mobile, expanded }) {
   const [loadError, setLoadError] = useState(false);
   const [actionError, setActionError] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [page, setPage] = useState(1);
   const request = useRef(null);
-  const { dialogRef, titleId, close } = useDialogAccessibility(open, () => setOpen(false));
+  const { dialogRef, titleId, close } = useDialogAccessibility(open, () => { setOpen(false); setPage(1); });
   const unreadCount = inbox?.unreadCount ?? 0;
 
   const refresh = useCallback(async () => {
@@ -46,15 +47,16 @@ export default function NotificationBell({ mobile, expanded }) {
     const controller = new AbortController();
     request.current = controller;
     try {
-      const data = await apiJson(endpoint, { signal: controller.signal });
+      const data = await apiJson(`${endpoint}?page=${page}`, { signal: controller.signal });
       if (!controller.signal.aborted) {
+        if (!data.items.length && page > 1) setPage(page - 1);
         setInbox(data);
         setLoadError(false);
       }
     } catch {
       if (!controller.signal.aborted) setLoadError(true);
     }
-  }, []);
+  }, [page]);
 
   useEffect(() => {
     const refreshVisible = () => {
@@ -99,7 +101,8 @@ export default function NotificationBell({ mobile, expanded }) {
         onClick={() => {
           setOpen(true);
           setActionError(false);
-          void refresh();
+          if (page === 1) void refresh();
+          else setPage(1);
         }}
       >
         <span className="relative shrink-0">
@@ -136,7 +139,7 @@ export default function NotificationBell({ mobile, expanded }) {
               {actionError && <p role="alert" className="px-5 py-3 text-sm text-rose-200">No se ha podido marcar el aviso como leído. Inténtalo de nuevo.</p>}
               {!inbox && !loadError && <p role="status" className="px-5 py-5 text-sm text-muted-foreground">Cargando avisos…</p>}
               {inbox?.items.length === 0 && <p className="px-5 py-5 text-sm text-muted-foreground">Todavía no tienes notificaciones.</p>}
-              <ul className="min-h-0 space-y-1 overflow-y-auto p-3">
+              <ul key={inbox?.page} className="min-h-0 space-y-1 overflow-y-auto p-3">
                 {inbox?.items.map((notice) => {
                   const kind = display[notice.type];
                   if (!kind) return null;
@@ -167,6 +170,15 @@ export default function NotificationBell({ mobile, expanded }) {
                   );
                 })}
               </ul>
+              {(page > 1 || inbox?.hasNext) && (
+                <nav aria-label="Páginas de avisos" className="flex items-center justify-between border-t px-5 py-3 text-sm">
+                  <button type="button" className="text-teal-300 disabled:opacity-40" disabled={page === 1 || saving}
+                    onClick={() => setPage(page - 1)}>Anteriores</button>
+                  <span aria-live="polite">Página {inbox?.page}</span>
+                  <button type="button" className="text-teal-300 disabled:opacity-40" disabled={!inbox?.hasNext || page !== inbox.page || saving}
+                    onClick={() => setPage(page + 1)}>Siguientes</button>
+                </nav>
+              )}
             </section>
           </div>
         </ViewportPortal>

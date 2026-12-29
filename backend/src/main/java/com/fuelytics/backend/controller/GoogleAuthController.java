@@ -122,7 +122,6 @@ public class GoogleAuthController {
     }
 
     private void requireOrigin(String origin) {
-        // JSON + an exact Origin check: no cookies or third-party-cookie exceptions are needed.
         if (!frontendOrigin.equals(origin)) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Origen de autenticación no permitido");
     }
 }

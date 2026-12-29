@@ -23,36 +23,26 @@ export function buildApiUrl(path = "") {
 	return `${normalizedBaseUrl}/${normalizedPath}`;
 }
 
-export function getAuthToken() {
-	if (typeof localStorage === "undefined") {
-		return "";
-	}
+let currentUser = null;
+let revision = 0;
 
-	return localStorage.getItem("token") || "";
-}
-
-export function getAuthHeaders(headers = {}) {
-	const token = getAuthToken();
-
-	if (!token) {
-		return { ...headers };
-	}
-
-	return {
-		...headers,
-		Authorization: `Bearer ${token}`,
-	};
+export function bindSession(userId) {
+  currentUser = userId || null;
+  revision++;
 }
 
 export async function apiFetch(path, options = {}) {
 	const { headers = {}, body, ...restOptions } = options;
-	const finalHeaders = new Headers(getAuthHeaders(headers));
+	if (!path.startsWith("/api/")) throw new Error("Ruta de API no válida");
+	const finalHeaders = new Headers(headers);
+	const requestRevision = revision;
+	finalHeaders.set("X-Fuelytics", "web");
+	if (currentUser && path !== "/api/users/session") finalHeaders.set("X-Fuelytics-User", String(currentUser));
 
 	if (body && !(body instanceof FormData) && !finalHeaders.has("Content-Type")) {
 		finalHeaders.set("Content-Type", "application/json");
 	}
 
-	const requestToken = finalHeaders.get("Authorization");
 	const requestBody =
 		body && finalHeaders.get("Content-Type") === "application/json" && typeof body !== "string"
 			? JSON.stringify(body)
@@ -61,13 +51,12 @@ export async function apiFetch(path, options = {}) {
 	try {
 		const response = await fetch(buildApiUrl(path), {
 			...restOptions,
+			credentials: "include",
 			headers: finalHeaders,
 			body: requestBody,
 		});
 
-		if (response.status === 401 && requestToken && requestToken === `Bearer ${getAuthToken()}` && typeof window !== "undefined") {
-			localStorage.removeItem("token");
-			localStorage.removeItem("username");
+		if (response.status === 401 && currentUser && requestRevision === revision && path !== "/api/users/session") {
 			window.dispatchEvent(new Event("fuelytics:unauthorized"));
 		}
 

@@ -44,7 +44,7 @@ export default function PublicProfile() {
       try {
         const [profileRes, rankingRes, badgesRes] = await Promise.all([
           apiFetch(`/api/users/public/${encodeURIComponent(username)}`, { signal: controller.signal }),
-          apiFetch("/api/ranking", { signal: controller.signal }),
+          apiFetch("/api/ranking?size=3", { signal: controller.signal }),
           optionalResource(apiFetch(`/api/badges/public/${encodeURIComponent(username)}`, { signal: controller.signal }), { signal: controller.signal, fallback: [], message: "No se pudieron cargar las insignias públicas. Vuelve a intentarlo más tarde." })
         ]);
 

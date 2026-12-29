@@ -10,6 +10,7 @@ import {
   formatGearboxType,
   getOdometerUnit,
   getConsumptionUnit,
+  getConsumptionUnitForFuel,
   getQuantityUnitForFuel,
   formatExpenseType
 } from "../utils/vehicleLabels";
@@ -236,7 +237,7 @@ export default function PublicVehicle() {
                                 <p className="text-xs text-muted-foreground mt-1">{fuel.date} • {fuel.distance} {getOdometerUnit(vehicle.vehicleType)} recorridos</p>
                               </div>
                               <div className="text-right">
-                                <p className="text-sm font-bold text-teal-400">{fuel.boardConsumption ? `${fuel.boardConsumption} ${getConsumptionUnit(vehicle.vehicleType, vehicle.vehicleEnergyType)}` : '---'}</p>
+                                <p className="text-sm font-bold text-teal-400">{fuel.boardConsumption != null ? `${fuel.boardConsumption} ${getConsumptionUnitForFuel(vehicle.vehicleType, fuel.fuelType)}` : '---'}</p>
                               </div>
                             </article>
                           ))

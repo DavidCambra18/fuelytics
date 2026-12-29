@@ -15,7 +15,7 @@ export default function Login() {
   const [errorMessage, setErrorMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [googleRegistration, setGoogleRegistration] = useState(false);
-  const { setAuth } = useAuth();
+  const { refresh } = useAuth();
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -32,7 +32,7 @@ export default function Login() {
       });
 
       if (!isActive()) return;
-      if (!data.token) {
+      if (!data.username) {
         throw new Error("El servidor no devolvió una sesión válida");
       }
 
@@ -41,7 +41,7 @@ export default function Login() {
       } catch {
         // A browser preference must not prevent signing in.
       }
-      setAuth({ token: data.token, username: data.username });
+      await refresh(true);
       navigate("/dashboard");
 
     } catch (err) {

@@ -66,6 +66,16 @@ npm run dev
 
 Abre **http://localhost:5173**. La API estará en **http://localhost:8080**; su dirección se configura con `VITE_BACKEND_URL` en `frontend/.env.local`.
 
+### Sesiones y privacidad
+
+Despliega primero la API y después el frontend. La web retira las credenciales antiguas de `localStorage` y requiere un nuevo inicio de sesión. El navegador recibe una cookie HttpOnly y consulta `GET /api/users/session` al abrir la aplicación. El cierre de sesión elimina la cookie del navegador. Los clientes existentes que utilizan tokens Bearer siguen siendo compatibles.
+
+Configura `FRONTEND_URL` con el origen exacto del frontend, sin rutas ni comodines. Las solicitudes con cookie requieren la cabecera `X-Fuelytics: web` y las operaciones autenticadas de la interfaz indican la cuenta activa mediante `X-Fuelytics-User`. El servidor comprueba la identidad a partir de la cookie firmada. Para desarrollo HTTP utiliza localhost o 127.0.0.1 de forma coherente en ambos servicios.
+
+En producción utiliza HTTPS en los dos servicios. Se recomienda que compartan el dominio principal, por ejemplo, mediante un subdominio para la API. La cookie de producción usa Secure, SameSite=None y Partitioned. Si el navegador bloquea las cookies entre sitios y no admite particionamiento, utiliza un despliegue bajo el mismo sitio. Comprueba el acceso por contraseña y con Google, la recarga de la página y el cierre en otra pestaña después de desplegar.
+
+Las cuentas nuevas empiezan con perfil privado. Los vehículos tienen su propia visibilidad. El perfil público solo contiene el alias y los datos básicos de vehículos públicos.
+
 ## Configuración opcional
 
 **Google:** crea un cliente OAuth de tipo Aplicación web y autoriza el origen exacto del frontend (`http://localhost:5173` en local). Define su identificador en `GOOGLE_CLIENT_ID` y el mismo origen en `FRONTEND_URL`, ambos en el backend, y reinícialo. No se necesita un secreto de cliente. Puedes conectar o desconectar Google desde Ajustes cuando tengas otro método de acceso disponible.

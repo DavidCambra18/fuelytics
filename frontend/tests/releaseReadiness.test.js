@@ -7,9 +7,8 @@ import { localDate } from "../src/utils/localDate.js";
 import { tripEstimate } from "../src/utils/tripEstimate.js";
 import { getPageNumbers } from "../src/utils/pagination.js";
 import { getQuantityUnit, getOdometerUnit } from "../src/utils/vehicleLabels.js";
-import { discardExpiredStoredAuth, observeStoredAuth, readStoredAuth, sessionIdentity } from "../src/utils/authStorage.js";
+import { retireLegacyAuth, observeSession, sessionIdentity } from "../src/utils/authStorage.js";
 
-const token = (name) => `header.${Buffer.from(JSON.stringify({ name, exp: Date.now() / 1000 + 3600 })).toString("base64url")}.signature`;
 function storage() {
   const values = new Map();
   return { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: (key) => values.delete(key), clear: () => values.clear() };
@@ -55,55 +54,54 @@ test("unidades de energía y trabajo mantienen litros, kg, kWh, km y horas", () 
   assert.equal(getOdometerUnit("agricultural"), "h"); assert.equal(getOdometerUnit("car"), "km");
 });
 
-test("la sesión se sincroniza entre pestañas al entrar, salir y vaciar almacenamiento sin reescribirlo", () => {
-  const local = storage(), target = new EventTarget(), received = [];
-  const unsubscribe = observeStoredAuth(target, local, (auth) => received.push(auth));
-  const dispatch = (key, area = local) => target.dispatchEvent(Object.assign(new Event("storage"), { key, storageArea: area }));
-  const currentToken = token("new"); local.setItem("token", currentToken); local.setItem("username", "new");
-  dispatch("token"); assert.deepEqual(received.at(-1), { token: currentToken, username: "new" });
-  local.removeItem("token"); dispatch("token"); assert.deepEqual(received.at(-1), { token: "", username: "" });
-  local.setItem("token", "expired"); dispatch("token"); assert.equal(readStoredAuth(local).token, "");
-  local.clear(); dispatch(null); assert.deepEqual(received.at(-1), { token: "", username: "" });
-  const count = received.length; dispatch("sidebar"); dispatch("token", storage()); unsubscribe(); dispatch("token");
-  assert.equal(received.length, count);
+test("las otras pestañas vuelven a consultar la sesión sin recibir credenciales", () => {
+  const target = new EventTarget();
+  let calls = 0;
+  const unsubscribe = observeSession(target, () => calls++);
+  const dispatch = key => target.dispatchEvent(Object.assign(new Event("storage"), { key }));
+  dispatch("sidebar"); dispatch("fuelytics:session-change"); dispatch(null);
+  unsubscribe(); dispatch("fuelytics:session-change");
+  assert.equal(calls, 2);
 });
 
-test("apiFetch no expulsa la sesión nueva por un 401 antiguo y sí invalida un token actual rechazado", async () => {
+test("la API usa cookies, exige la cabecera web y descarta respuestas antiguas", async () => {
   const source = (await readFile(new URL("../src/services/api.js", import.meta.url), "utf8")).replace('import { API_BASE } from "../config/api";', 'const API_BASE = "";');
-  const { apiFetch } = await import(`data:text/javascript;base64,${Buffer.from(source).toString("base64")}`);
-  const previous = { localStorage: globalThis.localStorage, window: globalThis.window, fetch: globalThis.fetch };
+  const { apiFetch, bindSession } = await import(`data:text/javascript;base64,${Buffer.from(source).toString("base64")}`);
+  const previous = { window: globalThis.window, fetch: globalThis.fetch };
   try {
-    globalThis.localStorage = storage(); globalThis.window = new EventTarget();
+    globalThis.window = new EventTarget();
     let unauthorized = 0, finish;
     window.addEventListener("fuelytics:unauthorized", () => unauthorized++);
-    globalThis.fetch = async () => new Promise((resolve) => { finish = resolve; });
-    localStorage.setItem("token", "old");
-    const pending = apiFetch("/api/vehicles"); localStorage.setItem("token", "new");
+    globalThis.fetch = async (_, options) => {
+      assert.equal(options.credentials, "include");
+      assert.equal(options.headers.get("X-Fuelytics"), "web");
+      assert.equal(options.headers.has("Authorization"), false);
+      return new Promise(resolve => { finish = resolve; });
+    };
+    bindSession(1);
+    const pending = apiFetch("/api/vehicles");
+    bindSession(2);
     finish(new Response(null, { status: 401 })); await pending;
-    assert.equal(localStorage.getItem("token"), "new"); assert.equal(unauthorized, 0);
-    const rejected = apiFetch("/api/vehicles"); finish(new Response(null, { status: 401 })); await rejected;
-    assert.equal(localStorage.getItem("token"), null); assert.equal(unauthorized, 1);
-    const anonymous = apiFetch("/api/login"); localStorage.setItem("token", "fresh"); finish(new Response(null, { status: 401 })); await anonymous;
-    assert.equal(localStorage.getItem("token"), "fresh"); assert.equal(unauthorized, 1);
+    assert.equal(unauthorized, 0);
+    const rejected = apiFetch("/api/vehicles");
+    finish(new Response(null, { status: 401 })); await rejected;
+    assert.equal(unauthorized, 1);
+    await assert.rejects(apiFetch("https://example.com/api/vehicles"));
   } finally {
     for (const [key, value] of Object.entries(previous)) { if (value === undefined) delete globalThis[key]; else globalThis[key] = value; }
   }
 });
 
-test("cambiar de cuenta reinicia el contexto privado y renovar su token conserva la identidad", () => {
-  const jwt = (claims) => `header.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.signature`;
-  const first = jwt({ sub: "one@example.com", userId: 1, exp: 100 });
-  const renewed = jwt({ sub: "one@example.com", userId: 1, exp: 200 });
-  const other = jwt({ sub: "two@example.com", userId: 2, exp: 200 });
-  assert.equal(sessionIdentity(first), sessionIdentity(renewed));
-  assert.notEqual(sessionIdentity(first), sessionIdentity(other));
+test("los cambios de cuenta reinician el contexto privado, los de nombre no", () => {
+  assert.equal(sessionIdentity({userId: 1}), sessionIdentity({userId: 1, username: "otro"}));
+  assert.notEqual(sessionIdentity({userId: 1}), sessionIdentity({userId: 2}));
 });
 
-test("el arranque retira credenciales caducadas sin sobrescribir una sesión válida", () => {
-  const local = storage(); local.setItem("token", "expired"); local.setItem("username", "old");
-  discardExpiredStoredAuth(local);
-  assert.equal(local.getItem("token"), null); assert.equal(local.getItem("username"), null);
-  const valid = token("current"); local.setItem("token", valid); local.setItem("username", "current");
-  discardExpiredStoredAuth(local);
-  assert.equal(local.getItem("token"), valid); assert.equal(local.getItem("username"), "current");
+test("el arranque retira tokens antiguos y conserva las preferencias", () => {
+  const local = storage();
+  local.setItem("token", "legacy"); local.setItem("username", "old"); local.setItem("sidebar", "collapsed");
+  retireLegacyAuth(local);
+  assert.equal(local.getItem("token"), null);
+  assert.equal(local.getItem("username"), null);
+  assert.equal(local.getItem("sidebar"), "collapsed");
 });

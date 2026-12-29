@@ -1,5 +1,6 @@
 package com.fuelytics.backend.service;
 
+import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
 
@@ -71,9 +72,7 @@ public class FuelingService {
         fuelEntry.setLiters(dto.getLiters());
         fuelEntry.setPriceTotal(dto.getPriceTotal());
 
-        if (dto.getPriceTotal() != null && dto.getLiters() != null && dto.getLiters().signum() != 0) {
-            fuelEntry.setPricePerLiter(dto.getPriceTotal().divide(dto.getLiters(), 3, RoundingMode.HALF_UP));
-        }
+        fuelEntry.setPricePerLiter(unitPrice(dto));
 
         fuelEntry.setDrivingType(dto.getDrivingType());
         fuelEntry.setTireType(dto.getTireType());
@@ -122,9 +121,7 @@ public class FuelingService {
         fuelEntry.setLiters(dto.getLiters());
         fuelEntry.setPriceTotal(dto.getPriceTotal());
 
-        if (dto.getPriceTotal() != null && dto.getLiters() != null && dto.getLiters().signum() != 0) {
-            fuelEntry.setPricePerLiter(dto.getPriceTotal().divide(dto.getLiters(), 3, RoundingMode.HALF_UP));
-        }
+        fuelEntry.setPricePerLiter(unitPrice(dto));
 
         fuelEntry.setDrivingType(dto.getDrivingType());
         fuelEntry.setTireType(dto.getTireType());
@@ -199,6 +196,15 @@ public class FuelingService {
         }
 
         return fuelEntry;
+    }
+
+    private BigDecimal unitPrice(FuelingDTO dto) {
+        BigDecimal price = dto.getPriceTotal().divide(dto.getLiters(), 3, RoundingMode.HALF_UP);
+        if (price.precision() > 5) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "El precio por unidad supera 99,999 €. Comprueba el importe y la cantidad.");
+        }
+        return price;
     }
 
     private void validateFuelCompatibility(VehicleEnergyType energyType, FuelType fuelType) {

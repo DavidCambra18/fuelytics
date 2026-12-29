@@ -15,7 +15,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 class JwtAuthenticationFilterTest {
     private final JwtService jwt = new JwtService("clave-de-pruebas-segura-con-mas-de-32-caracteres", 60_000);
     private final UserRepository users = mock(UserRepository.class);
-    private final JwtAuthenticationFilter filter = new JwtAuthenticationFilter(jwt, users);
+    private final JwtAuthenticationFilter filter = new JwtAuthenticationFilter(jwt, users, new BrowserSession("https://app.example"));
 
     @AfterEach
     void clearContext() {

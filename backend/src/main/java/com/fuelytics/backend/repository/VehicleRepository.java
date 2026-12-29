@@ -33,7 +33,7 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Integer> {
                    "'plug_in_hybrid_gasoline', 'plug_in_hybrid_diesel', 'glp', 'ethanol') " +
                    "AND v.avg_consumption IS NOT NULL " +
                    "ORDER BY v.avg_consumption ASC, v.id ASC", nativeQuery = true)
-    List<RankingProjection> getGlobalRanking();
+    List<RankingProjection> getGlobalRanking(org.springframework.data.domain.Pageable page);
 
     @Query(value = "SELECT v.id AS vehicleId, v.brand AS brand, v.model AS model, u.username AS username, " +
                    "v.avg_consumption AS avgConsumption " +
@@ -53,5 +53,5 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Integer> {
                    "AND ((f.requester_id = :userId AND f.addressee_id = u.id) " +
                    "OR (f.addressee_id = :userId AND f.requester_id = u.id)))) " +
                    "ORDER BY v.avg_consumption ASC, v.id ASC", nativeQuery = true)
-    List<RankingProjection> getFriendsRanking(@Param("userId") Integer userId);
+    List<RankingProjection> getFriendsRanking(@Param("userId") Integer userId, org.springframework.data.domain.Pageable page);
 }

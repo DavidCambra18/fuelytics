@@ -27,7 +27,7 @@ public class User {
     private String lastName;
 
     @Column(name = "profile_public", nullable = false)
-    private Boolean profilePublic = true;
+    private Boolean profilePublic = false;
 
     private LocalDateTime createdAt = LocalDateTime.now();
 

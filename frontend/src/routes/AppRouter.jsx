@@ -6,7 +6,7 @@ import RouteNavigation from "../components/RouteNavigation";
 import VehicleLayout from "../layout/VehicleLayout";
 import ProtectedLayout from "../layout/ProtectedLayout";
 import OptionalAppLayout from "../layout/OptionalAppLayout";
-import { isTokenValid, useAuth } from "../context/auth";
+import { hasSession, useAuth } from "../context/auth";
 
 const Home = lazy(() => import("../pages/Home"));
 const Login = lazy(() => import("../pages/Login"));
@@ -38,9 +38,10 @@ function RouteFallback() {
 }
 
 function PublicOnlyRoute({ children }) {
-  const { token } = useAuth();
+  const { session, ready } = useAuth();
+  if (!ready) return <p role="status" className="p-6">Comprobando sesión…</p>;
 
-  if (isTokenValid(token)) {
+  if (hasSession(session)) {
     return <Navigate to="/dashboard" replace />;
   }
 

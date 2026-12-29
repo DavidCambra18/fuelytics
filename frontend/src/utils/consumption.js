@@ -3,6 +3,8 @@ const HYDROGEN_FUELS = new Set(["hydrogen"]);
 const MASS_FUELS = new Set(["gnc"]);
 
 export function getFuelMeasurement(fuelType) {
+  if (fuelType === "glp") return "lpg";
+  if (fuelType === "e85") return "ethanol";
   if (ELECTRIC_FUELS.has(fuelType)) return "electricity";
   if (HYDROGEN_FUELS.has(fuelType)) return "hydrogen";
   if (MASS_FUELS.has(fuelType)) return "mass";
@@ -10,6 +12,8 @@ export function getFuelMeasurement(fuelType) {
 }
 
 export function getVehicleMeasurement(vehicleEnergyType) {
+  if (vehicleEnergyType === "glp") return "lpg";
+  if (vehicleEnergyType === "ethanol") return "ethanol";
   if (vehicleEnergyType === "electric") return "electricity";
   if (vehicleEnergyType === "hydrogen") return "hydrogen";
   if (vehicleEnergyType === "gnc") return "mass";
@@ -21,6 +25,10 @@ export function getConsumptionFactor(vehicleType) {
 }
 
 export function buildFuelingRows(fuelings, vehicleType) {
+  // The statistics API already orders and closes cycles on the server.
+  if (fuelings.every(row => row.displayState)) {
+    return fuelings.map(row => ({ ...row, measurement: getFuelMeasurement(row.fuelType) }));
+  }
   const sortedFuelings = [...fuelings].sort((left, right) => {
     const leftDate = new Date(`${left.date}T00:00:00`).getTime();
     const rightDate = new Date(`${right.date}T00:00:00`).getTime();
@@ -57,6 +65,10 @@ export function buildFuelingRows(fuelings, vehicleType) {
     state.quantity += quantity;
     state.price += priceTotal;
 
+    if (fueling.refueling === "complete" && state.distance === 0) {
+      states.set(measurement, { hasBaseline: true, distance: 0, quantity: 0, price: 0 });
+      return { ...fueling, measurement, displayState: "start", displayConsumption: null };
+    }
     if (fueling.refueling === "complete" && state.distance > 0) {
       const row = {
         ...fueling,

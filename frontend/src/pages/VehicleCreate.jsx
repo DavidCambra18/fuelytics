@@ -8,6 +8,7 @@ import {
   VEHICLE_ENERGY_TYPE_OPTIONS,
   VEHICLE_TYPE_OPTIONS,
   getConsumptionUnit,
+  getQuantityUnit,
   getOdometerLabel,
 } from "../utils/vehicleLabels";
 import { Button } from "../components/ui/button";
@@ -55,7 +56,7 @@ export default function VehicleCreate() {
     if (!form.brand || !form.brand.trim()) errors.brand = "required";
     if (!form.model || !form.model.trim()) errors.model = "required";
     if (!form.power || Number(form.power) <= 0) errors.power = "required";
-    if (!form.year || Number(form.year) < 1900 || Number(form.year) > 2100) errors.year = "required";
+    if (!form.year || Number(form.year) < 1886 || Number(form.year) > 2100) errors.year = "required";
     if (!form.vehicleEnergyType) errors.vehicleEnergyType = "required";
     if (!form.tankCapacity || Number(form.tankCapacity) <= 0) errors.tankCapacity = "required";
     if (!form.gearbox) errors.gearbox = "required";
@@ -163,7 +164,7 @@ export default function VehicleCreate() {
                 aria-describedby={fieldErrors.year ? "vehicle-year-error" : undefined}
                 placeholder="2011"
                 type="number"
-                min="1900"
+                min="1886"
                 max="2100"
                 step="1"
                 value={form.year}
@@ -259,15 +260,15 @@ export default function VehicleCreate() {
               ) : null}
             </div>
             <div className="fl-field-group">
-              <label htmlFor="vehicle-tankCapacity" className="fl-label">Capacidad del depósito *</label>
+              <label htmlFor="vehicle-tankCapacity" className="fl-label">{form.vehicleEnergyType === "electric" ? "Capacidad de la batería" : "Capacidad del depósito"} ({getQuantityUnit(form.vehicleEnergyType)}) *</label>
               <Input
                 id="vehicle-tankCapacity"
                 aria-invalid={!!fieldErrors.tankCapacity}
                 aria-describedby={fieldErrors.tankCapacity ? "vehicle-tankCapacity-error" : undefined}
                 placeholder="66.0"
                 type="number"
-                min="0"
-                step="0.1"
+                min="0.01"
+                step="0.01" max="999.99"
                 value={form.tankCapacity}
                 onChange={handleChange("tankCapacity")}
               />
@@ -283,8 +284,8 @@ export default function VehicleCreate() {
                 aria-describedby={fieldErrors.officialConsumption ? "vehicle-officialConsumption-error" : undefined}
                 placeholder={`5.8 ${getConsumptionUnit(form.vehicleType, form.vehicleEnergyType)}`}
                 type="number"
-                min="0"
-                step="0.1"
+                min="0.01"
+                step="0.01" max="999.99"
                 value={form.officialConsumption}
                 onChange={handleChange("officialConsumption")}
               />

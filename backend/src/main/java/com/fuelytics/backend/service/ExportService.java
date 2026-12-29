@@ -209,22 +209,23 @@ public class ExportService {
                 new PdfMetric("Coste", formatDecimal(totals.totalFuelCost(), 2), new Color(12, 74, 110)),
                 new PdfMetric("€/" + quantityUnit, formatDecimal(totals.averageFuelPrice(), 3), new Color(13, 148, 136)));
 
+        boolean timed = distanceUnit.equals("km") && fuelings.stream().anyMatch(f -> f.getDrivingMinutes() != null);
         PdfTable table = new PdfTable(
                 "Historial de " + fuelingLabel(vehicle).toLowerCase(Locale.ROOT),
+                timed ? new String[] { "Fecha", "Odómetro", "Tipo", "Energía", "Cantidad", "Distancia", "Importe", "Precio/u", "TRIP" } :
                 new String[] { "Fecha", "Odómetro", "Tipo", isElectric(vehicle) ? "Energía" : "Combustible", "Cantidad", "Distancia", "Importe", "Precio/u" },
-                new int[] { 12, 10, 10, 16, 10, 10, 10, 8 },
-                fuelings.stream()
-                        .map(fueling -> new String[] {
+                timed ? new int[] { 10, 10, 9, 14, 11, 11, 11, 13, 11 } : new int[] { 12, 10, 10, 16, 10, 10, 10, 12 },
+                lazyRows(fuelings, fueling -> new String[] {
                                 formatDate(fueling.getDate()),
                                 stringOrDash(fueling.getOdometer()),
-                                truncate(translateRefuelingType(fueling.getRefueling(), isElectric(vehicle)), 12),
+                                truncate(translateRefuelingType(fueling.getRefueling(), fueling.getFuelType() == com.fuelytics.backend.entity.enums.FuelType.electricity), 12),
                                 truncate(translateFuelType(fueling.getFuelType()), 16),
                                 formatDecimal(fueling.getLiters(), 2) + " " + quantityUnit(fueling),
                                 formatDecimal(fueling.getDistance(), 2) + " " + distanceUnit,
                                 formatDecimal(fueling.getPriceTotal(), 2) + " €",
-                                formatDecimal(fueling.getPricePerLiter(), 3) + " €/" + quantityUnit(fueling)
-                        })
-                        .toList());
+                                formatDecimal(fueling.getPricePerLiter(), 3) + " €/" + quantityUnit(fueling),
+                                duration(fueling.getDrivingMinutes())
+                        }, timed ? 9 : 8));
 
         return buildStyledPdf(
                 "Informe de " + fuelingLabel(vehicle).toLowerCase(Locale.ROOT),
@@ -236,7 +237,8 @@ public class ExportService {
                 "Totales: registros=" + fuelings.size() + " " + distanceUnit + "="
                         + formatDecimal(totals.totalDistance(), 2) + " " + quantityUnit + "="
                         + formatDecimal(totals.totalQuantity(), 2) + " coste="
-                        + formatDecimal(totals.totalFuelCost(), 2));
+                        + formatDecimal(totals.totalFuelCost(), 2),
+                tripTables(vehicle, fullHistory, startDate, endDate));
     }
 
     private byte[] buildExpensesPdf(Vehicle vehicle, List<Expense> expenses, LocalDate startDate, LocalDate endDate) {
@@ -251,15 +253,13 @@ public class ExportService {
                 "Historial de gastos",
                 new String[] { "Fecha", "Tipo", "Coste", "Descripción" },
                 new int[] { 12, 18, 12, 50 },
-                expenses.stream()
-                        .map(expense -> new String[] {
+                lazyRows(expenses, expense -> new String[] {
                                 formatDate(expense.getDate()),
                                 truncate(translateExpenseType(expense.getType()), 18),
                                 (expense.getType() == ExpenseType.vehicle_sale ? "+" : "")
                                         + formatDecimal(expense.getCost(), 2) + " €",
                                 truncate(safeText(expense.getDescription()), 60)
-                        })
-                        .toList());
+                        }, 4));
 
         return buildStyledPdf(
                 "Informe de gastos",
@@ -293,7 +293,9 @@ public class ExportService {
                         new String[] { "Gastos", String.valueOf(totals.expenseCount()) },
                         new String[] { "Distancia (" + distanceUnit + ")", formatDecimal(totals.totalDistance(), 2) },
                         new String[] { "Cantidad principal (" + quantityUnit + ")", formatDecimal(totals.totalQuantity(), 2) },
-                        new String[] { isElectric(vehicle) ? "Coste electricidad" : "Coste combustible", formatDecimal(totals.totalFuelCost(), 2) },
+                        new String[] { isElectric(vehicle) ? "Coste electricidad"
+                                : fuelings.stream().anyMatch(f -> f.getFuelType() == com.fuelytics.backend.entity.enums.FuelType.electricity)
+                                        ? "Coste de todas las energías" : "Coste combustible", formatDecimal(totals.totalFuelCost(), 2) },
                         new String[] { "Coste gastos", formatDecimal(totals.totalExpenseCost(), 2) },
                         new String[] { "Consumo medio (" + consumptionUnit(vehicle) + ")", formatDecimal(totals.averageConsumption(), 2) },
                         new String[] { "Coste por " + distanceRateLabel(vehicle), formatDecimal(totals.costPerDistanceUnit(), 2) },
@@ -307,7 +309,8 @@ public class ExportService {
                 false,
                 metrics,
                 table,
-                "Visión rápida de actividad y coste del vehículo en el periodo seleccionado.");
+                "Las medias del resumen corresponden a la energía principal del vehículo.",
+                tripTables(vehicle, fullHistory, startDate, endDate));
     }
 
     private SummaryTotals calculateTotals(Vehicle vehicle, List<FuelEntry> fuelings, List<Expense> expenses) {
@@ -324,7 +327,7 @@ public class ExportService {
 
         for (FuelEntry fueling : fuelings) {
             totalDistance = totalDistance.add(nullToZero(fueling.getDistance()));
-            if (quantityUnit(fueling).equals(quantityUnit(vehicle))) {
+            if (ConsumptionCalculator.measurementFor(fueling.getFuelType()) == ConsumptionCalculator.measurementFor(vehicle.getVehicleEnergyType())) {
                 totalQuantity = totalQuantity.add(nullToZero(fueling.getLiters()));
             }
             totalFuelCost = totalFuelCost.add(nullToZero(fueling.getPriceTotal()));
@@ -339,8 +342,74 @@ public class ExportService {
 
         ConsumptionCalculator.ConsumptionSummary consumption = consumptionCalculator.calculate(fullHistory, vehicle, startDate, endDate);
         return new SummaryTotals(fuelings.size(), operatingExpenseCount, totalDistance, totalQuantity, totalFuelCost,
-                totalExpenseCost, consumption.averageConsumption(), consumption.costPerUnit(),
-                consumption.averageUnitPrice());
+                totalExpenseCost, consumption.verifiedCycles() > 0 ? consumption.averageConsumption() : null,
+                consumption.verifiedCycles() > 0 ? consumption.costPerUnit() : null,
+                consumption.verifiedCycles() > 0 ? consumption.averageUnitPrice() : null);
+    }
+
+    // Format only the current row. Large reports need not keep a second copy of the history as strings.
+    private static <T> List<String[]> lazyRows(List<T> data, java.util.function.Function<T, String[]> format, int columns) {
+        return new java.util.AbstractList<>() {
+            public int size() { return data.size(); }
+            public String[] get(int index) {
+                var values = format.apply(data.get(index));
+                return values.length == columns ? values : java.util.Arrays.copyOf(values, columns);
+            }
+        };
+    }
+
+    private String duration(Number value) {
+        if (value == null || value.longValue() <= 0) return "-";
+        return String.format(Locale.ROOT, "%d h %02d min", value.longValue() / 60, value.longValue() % 60);
+    }
+
+    private String hourly(BigDecimal total, long minutes) {
+        return formatDecimal(total.multiply(BigDecimal.valueOf(60)).divide(BigDecimal.valueOf(minutes), 2, RoundingMode.HALF_UP), 2);
+    }
+
+    private PdfTable[] tripTables(Vehicle vehicle, List<FuelEntry> entries, LocalDate from, LocalDate to) {
+        if (!distanceUnit(vehicle).equals("km") || entries.stream().noneMatch(f -> f.getDrivingMinutes() != null))
+            return new PdfTable[0];
+        var groups = FuelingHistory.readings(entries, vehicle.getVehicleType()).stream()
+                .filter(row -> isWithinRange(row.entry().getDate(), from, to) && row.entry().getDrivingMinutes() != null)
+                .collect(Collectors.groupingBy(row -> ConsumptionCalculator.measurementFor(row.entry().getFuelType()),
+                        java.util.LinkedHashMap::new, Collectors.toList()));
+        var tables = new java.util.ArrayList<PdfTable>();
+        groups.forEach((source, rows) -> {
+            long minutes = 0, speedMinutes = 0, verified = 0;
+            BigDecimal distance = BigDecimal.ZERO, quantity = BigDecimal.ZERO, price = BigDecimal.ZERO;
+            for (var row : rows) {
+                var f = row.entry();
+                minutes += f.getDrivingMinutes();
+                if (f.getDistance() != null && f.getDistance().signum() > 0) {
+                    speedMinutes += f.getDrivingMinutes();
+                    distance = distance.add(f.getDistance());
+                }
+                if (row.cycle().minutes() != null) {
+                    verified += row.cycle().minutes();
+                    quantity = quantity.add(row.cycle().quantity());
+                    price = price.add(row.cycle().price());
+                }
+            }
+            var data = new java.util.ArrayList<String[]>();
+            data.add(new String[] { "Tiempo de conducción", duration(minutes) });
+            if (speedMinutes > 0) data.add(new String[] { "Velocidad media", hourly(distance, speedMinutes) + " km/h" });
+            if (verified > 0) {
+                data.add(new String[] { "Tiempo de ciclos cerrados en el periodo", duration(verified) });
+                data.add(new String[] { "Consumo por hora", hourly(quantity, verified) + " " + quantityUnit(rows.get(0).entry()) + "/h" });
+                data.add(new String[] { "Coste por hora", hourly(price, verified) + " €/h" });
+            }
+            String label = switch (source) {
+                case LPG -> "GLP";
+                case ETHANOL -> "E85";
+                case HYDROGEN -> "Hidrógeno";
+                case GAS_MASS -> "GNC";
+                case ELECTRICITY -> "Electricidad";
+                case LIQUID -> "Gasolina o diésel";
+            };
+            tables.add(new PdfTable("TRIP - " + label, new String[]{"Métrica", "Valor"}, new int[]{60, 40}, data));
+        });
+        return tables.toArray(PdfTable[]::new);
     }
 
     private byte[] buildStyledPdf(
@@ -350,19 +419,18 @@ public class ExportService {
             boolean landscape,
             List<PdfMetric> metrics,
             PdfTable table,
-            String footerNote) {
+            String footerNote, PdfTable... extra) {
 
         try (PDDocument document = new PDDocument(); ByteArrayOutputStream output = new ByteArrayOutputStream()) {
 
             try (PdfReportWriter writer = new PdfReportWriter(document, landscape)) {
-                writer.writeDocument(title, subtitle, period, metrics, table, footerNote);
+                writer.writeDocument(title, subtitle, period, metrics, table, footerNote, extra);
             }
 
             document.save(output);
             return output.toByteArray();
 
         } catch (Exception exception) {
-            exception.printStackTrace();
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "No se pudo generar el PDF", exception);
         }
     }
@@ -562,7 +630,7 @@ public class ExportService {
                 String period,
                 List<PdfMetric> metrics,
                 PdfTable table,
-                String footerNote) throws Exception {
+                String footerNote, PdfTable[] extra) throws Exception {
 
             renderHero(title, subtitle, period);
             if (metrics != null && !metrics.isEmpty()) {
@@ -573,6 +641,7 @@ public class ExportService {
                 renderTable(table);
             }
 
+            for (var section : extra) renderTable(section);
             renderFooter(footerNote);
         }
 

@@ -41,15 +41,23 @@ public class UserNotificationService {
 
     @Transactional
     public Inbox getInbox(String email) {
+        return getInbox(email, 1);
+    }
+
+    @Transactional
+    public Inbox getInbox(String email, int page) {
+        if (page < 1 || page > Integer.MAX_VALUE / 20) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Página no válida");
         // Serialize inbox refreshes for this user so simultaneous tabs cannot create duplicate notices.
         Integer userId = requireUserId(users.findByEmailForUpdate(email));
         var due = reminders.dueForUser(userId).stream()
                 .collect(Collectors.toMap(MaintenanceReminderResponseDTO::id, reminder -> reminder));
         syncMaintenanceNotices(userId, due);
-        List<Notice> items = notifications.findTop20ByUserIdOrderByCreatedAtDescIdDesc(userId)
+        var slice = notifications.findByUserIdOrderByCreatedAtDescIdDesc(userId,
+                org.springframework.data.domain.PageRequest.of(page - 1, 20));
+        List<Notice> items = slice
                 .stream().map(notification -> Notice.from(notification, notification.getType() == Type.MAINTENANCE_DUE
                         ? due.get(notification.getReferenceId()) : null)).toList();
-        return new Inbox(items, notifications.countByUserIdAndReadAtIsNull(userId));
+        return new Inbox(items, notifications.countByUserIdAndReadAtIsNull(userId), page, slice.hasNext());
     }
 
     private void syncMaintenanceNotices(Integer userId, Map<Integer, MaintenanceReminderResponseDTO> due) {
@@ -91,7 +99,7 @@ public class UserNotificationService {
         return user.getId();
     }
 
-    public record Inbox(List<Notice> items, long unreadCount) {}
+    public record Inbox(List<Notice> items, long unreadCount, int page, boolean hasNext) {}
 
     public record Notice(Long id, InAppNotification.Type type, Integer referenceId,
             String label, Instant createdAt, Instant readAt, Integer vehicleId, boolean overdue) {

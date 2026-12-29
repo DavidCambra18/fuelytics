@@ -205,7 +205,7 @@ public class VehicleService {
 
         if (vehicle.getVehicleEnergyType() == VehicleEnergyType.electric) {
             vehicle.setCc(null);
-        } else if (dto.getCc() != null) {
+        } else if (dto.hasCc()) {
             vehicle.setCc(dto.getCc());
         }
 
@@ -213,7 +213,7 @@ public class VehicleService {
             vehicle.setYear(dto.getYear());
         }
 
-        if (dto.getOdometer() != null) {
+        if (dto.hasOdometer()) {
             vehicle.setOdometer(dto.getOdometer());
         }
 
@@ -225,7 +225,7 @@ public class VehicleService {
             vehicle.setGearbox(dto.getGearbox());
         }
 
-        if (dto.getOfficialConsumption() != null) {
+        if (dto.hasOfficialConsumption()) {
             vehicle.setOfficialConsumption(dto.getOfficialConsumption());
         }
 

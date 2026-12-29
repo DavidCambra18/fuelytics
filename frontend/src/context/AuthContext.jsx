@@ -1,62 +1,68 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { discardExpiredStoredAuth, observeStoredAuth, readStoredAuth } from "../utils/authStorage";
-import { AuthContext, getTokenExpiry } from "./auth";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { observeSession, retireLegacyAuth, signalSessionChange } from "../utils/authStorage";
+import { apiJson, bindSession } from "../services/api";
+import { AuthContext, hasSession } from "./auth";
 
 export function AuthProvider({ children }) {
-	const [token, setToken] = useState(() => readStoredAuth(localStorage).token);
-	const [username, setUsername] = useState(() => readStoredAuth(localStorage).username);
-	const setAuth = useCallback(({ token: nextToken, username: nextUsername }) => {
-		if (nextToken) localStorage.setItem("token", nextToken);
-		else localStorage.removeItem("token");
-		if (nextUsername) localStorage.setItem("username", nextUsername);
-		else localStorage.removeItem("username");
-		setToken(nextToken || "");
-		setUsername(nextUsername || "");
-	}, []);
+  const [session, setSession] = useState(null);
+  const [ready, setReady] = useState(false);
+  const generation = useRef(0);
 
-	const clearAuth = useCallback(() => {
-		localStorage.removeItem("token");
-		localStorage.removeItem("username");
-		setToken("");
-		setUsername("");
-	}, []);
+  const apply = useCallback((next) => {
+    generation.current++;
+    bindSession(next?.userId);
+    setSession(next);
+    setReady(true);
+  }, []);
 
-	useEffect(() => {
-		discardExpiredStoredAuth(localStorage);
-		return observeStoredAuth(window, localStorage, (auth) => {
-			setToken(auth.token);
-			setUsername(auth.username);
-		});
-	}, []);
+  const clearAuth = useCallback(() => {
+    apply(null);
+    signalSessionChange();
+  }, [apply]);
 
-	useEffect(() => {
-		window.addEventListener("fuelytics:unauthorized", clearAuth);
-		return () => window.removeEventListener("fuelytics:unauthorized", clearAuth);
-	}, [clearAuth]);
+  const refresh = useCallback(async (login = false) => {
+    const current = ++generation.current;
+    try {
+      const identity = await apiJson("/api/users/session", { cache: "no-store" });
+      if (current !== generation.current) return;
+      const next = hasSession(identity) ? identity : null;
+      apply(next);
+      if (login && !next) throw new Error("No se pudo mantener la sesión. Comprueba los permisos de cookies.");
+      if (login) signalSessionChange();
+    } catch (error) {
+      if (login) throw error;
+      if (current === generation.current) apply(null);
+    }
+  }, [apply]);
 
-	useEffect(() => {
-		if (!token) {
-			return;
-		}
+  const rename = useCallback((username) => {
+    setSession((current) => current && { ...current, username });
+    signalSessionChange();
+  }, []);
 
-		const expiresAt = getTokenExpiry(token);
+  useEffect(() => {
+    try { retireLegacyAuth(localStorage); } catch { /* Storage can be disabled. */ }
+    const invalidate = () => { generation.current++; };
+    const sync = () => { void refresh(); };
+    sync();
+    const unsubscribe = observeSession(window, sync);
+    window.addEventListener("fuelytics:unauthorized", sync);
+    return () => {
+      invalidate();
+      unsubscribe();
+      window.removeEventListener("fuelytics:unauthorized", sync);
+    };
+  }, [refresh]);
 
-		const timeoutId = window.setTimeout(() => {
-			if (localStorage.getItem("token") === token) clearAuth();
-		}, Math.max(expiresAt - Date.now(), 0));
+  useEffect(() => {
+    if (!session) return;
+    const timer = window.setTimeout(() => apply(null), Math.max(session.expiresAt - Date.now(), 0));
+    return () => window.clearTimeout(timer);
+  }, [session, apply]);
 
-		return () => window.clearTimeout(timeoutId);
-	}, [token, clearAuth]);
+  const value = useMemo(() => ({
+    session, ready, username: session?.username || "", rename, refresh, clearAuth,
+  }), [session, ready, rename, refresh, clearAuth]);
 
-	const value = useMemo(
-		() => ({
-			token,
-			username,
-			setAuth,
-			clearAuth,
-		}),
-		[token, username, setAuth, clearAuth]
-	);
-
-	return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

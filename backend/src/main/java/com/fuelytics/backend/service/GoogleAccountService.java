@@ -74,7 +74,7 @@ public class GoogleAccountService {
         user.setFirstName(data.getFirstName());
         user.setLastName(data.getLastName());
         user.setPassword(null);
-        user.setProfilePublic(true);
+        user.setProfilePublic(false);
         users.saveAndFlush(user);
         accounts.saveAndFlush(new GoogleAccount(user, identity.subject()));
         events.publishEvent(MailNotification.welcome(user.getEmail(), user.getUsername()));

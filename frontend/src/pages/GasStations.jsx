@@ -554,18 +554,22 @@ function calculateDistanceKm(origin, latitude, longitude) {
   );
 }
 
+const EMPTY_STATIONS = [];
+
 export default function GasStations() {
-  const [stations, setStations] = useState([]);
+  const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [fuelType, setFuelType] = useState("diesel");
   const [location, setLocation] = useState(null);
   const [locationStatus, setLocationStatus] = useState(() => navigator.geolocation ? "loading" : "unsupported");
-  const [updatedAt, setUpdatedAt] = useState("");
-  const [sourceState, setSourceState] = useState("idle");
-  const [sourceError, setSourceError] = useState("");
   const [mapCenter, setMapCenter] = useState(DEFAULT_CENTER);
   const [searchCenter, setSearchCenter] = useState(DEFAULT_CENTER);
+  const searchKey = [fuelType, ...searchCenter].join(":");
+  const current = result?.key === searchKey ? result : null;
+  const stations = current?.stations ?? EMPTY_STATIONS;
+  const updatedAt = current?.updatedAt;
+  const sourceState = !current ? "idle" : current.sourceReady ? "ready" : stations.length ? "stale" : "unavailable";
   const [hasSearched, setHasSearched] = useState(false);
   const [sortMode, setSortMode] = useState("price");
   const [selectedStationId, setSelectedStationId] = useState(null);
@@ -631,12 +635,10 @@ export default function GasStations() {
         const path = `/api/external/gas-stations?${params.toString()}`;
         const resp = await apiJson(path, { signal: controller.signal });
         if (controller.signal.aborted) return;
-        setStations(resp.stations || []);
-        setUpdatedAt(resp.updatedAt || "");
-        setSourceState(resp.sourceReady ? "ready" : (resp.stations || []).length > 0 ? "stale" : "unavailable");
-        setSourceError(resp.sourceError || "");
+        setResult({ key: searchKey, stations: resp.stations || [], updatedAt: resp.updatedAt, sourceReady: resp.sourceReady });
       } catch (fetchError) {
         if (controller.signal.aborted || fetchError.name === "AbortError") return;
+        setResult(null);
         setError(fetchError.message || "No se pudieron cargar las gasolineras");
       } finally {
         if (!controller.signal.aborted) setLoading(false);
@@ -645,7 +647,7 @@ export default function GasStations() {
 
     loadStations();
     return () => controller.abort();
-  }, [fuelType, searchCenter, hasSearched]);
+  }, [fuelType, searchCenter, hasSearched, searchKey]);
 
   const displayedStations = useMemo(() => {
     if (!location) {
@@ -803,7 +805,6 @@ export default function GasStations() {
                   {error || (sourceState === "unavailable"
                     ? "La fuente de precios no está disponible en este momento."
                     : "Se muestran los últimos datos disponibles.")}
-                  {sourceError ? ` ${sourceError}` : ""}
                 </div>
               ) : null}
             </header>
@@ -854,6 +855,7 @@ export default function GasStations() {
                       <p className="mt-3 text-sm font-medium text-[var(--text-secondary)]">
                         {loading
                           ? "Buscando gasolineras..."
+                          : error ? "Reintenta la búsqueda para consultar los precios."
                           : hasSearched
                             ? "No hay gasolineras con precio en esta zona"
                             : "Mueve el mapa y busca para comparar precios"}

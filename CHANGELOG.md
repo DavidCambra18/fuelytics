@@ -8,6 +8,10 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/
 
 ### Añadido
 
+- Selección de energía en las estadísticas de vehículos mixtos y datos del TRIP en los PDF.
+- Paginación de avisos y clasificación. Puede consultarse el historial de avisos anterior a los últimos veinte.
+- Sesiones web mediante cookies HttpOnly. Al actualizar, será necesario iniciar sesión de nuevo.
+
 - Campana de notificaciones para logros desbloqueados y solicitudes de amistad recibidas o aceptadas.
 - Avisos en la campana cuando un mantenimiento se acerca a su fecha o kilometraje, con acceso directo al recordatorio.
 
@@ -15,9 +19,16 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/
 
 ### Mejorado
 
+- Las cuentas nuevas tienen perfil privado. El perfil público solo muestra el alias y los vehículos publicados.
+- La visibilidad de la cuenta y sus vehículos se guarda en una única transacción.
+- El historial, los informes y las estadísticas comparten el cálculo de ciclos. Un lleno sin distancia acumulada inicia un ciclo nuevo.
+
 - Historial de gastos con la categoría y el importe destacados. La descripción se muestra debajo de la categoría cuando está disponible.
 
 ### Corregido
+
+- Unidades de recarga y consumo, horas de maquinaria agrícola y estado de los repostajes parciales.
+- Fechas del resumen PDF, eliminación de valores opcionales y precios obsoletos al cambiar de búsqueda en el mapa.
 
 - Los vehículos eléctricos se guardan sin cilindrada y este campo se oculta en el garaje, la ficha y los formularios.
 - El historial, las estadísticas y los PDF de los vehículos eléctricos identifican las recargas y el precio por kWh.

@@ -55,6 +55,7 @@ public class FuelingDTO {
     private Integer averageSpeed;
 
     @jakarta.validation.constraints.Positive(message = "El tiempo de conducción debe ser positivo")
+    @Max(value = 599999, message = "El tiempo de conducción no puede superar 9999 h 59 min")
     private Integer drivingMinutes;
     @Size(max = 5000, message = "Las notas no pueden superar 5000 caracteres")
     private String notes;

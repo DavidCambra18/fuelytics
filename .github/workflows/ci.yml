@@ -8,6 +8,15 @@ permissions:
   contents: read
 
 jobs:
+  dependencies:
+    if: github.event_name == 'pull_request' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: high
+
   backend:
     runs-on: ubuntu-latest
     defaults:

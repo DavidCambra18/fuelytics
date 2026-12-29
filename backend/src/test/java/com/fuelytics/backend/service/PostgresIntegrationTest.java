@@ -96,6 +96,25 @@ class PostgresIntegrationTest {
     }
     private <T> T bean(Class<T> type) { return context.getBean(type); }
 
+    @Test void inboxPagesPreserveGlobalUnreadCount() {
+        var user = owner();
+        var service = bean(UserNotificationService.class);
+        tx.executeWithoutResult(status -> {
+            for (int i = 1; i <= 21; i++) service.record(new InAppNotification(
+                    user.getId(), InAppNotification.Type.BADGE_EARNED, i, "Aviso " + i));
+        });
+        var first = service.getInbox(user.getEmail(), 1);
+        var second = service.getInbox(user.getEmail(), 2);
+        assertTrue(first.hasNext());
+        assertEquals(20, first.items().size());
+        assertFalse(second.hasNext());
+        assertEquals(1, second.items().size());
+        assertEquals(21, second.unreadCount());
+        assertFalse(first.items().contains(second.items().get(0)));
+        service.markRead(user.getEmail(), second.items().get(0).id());
+        assertEquals(20, service.getInbox(user.getEmail(), 1).unreadCount());
+    }
+
     @Test void notificationReadsArePrivateAndRetentionDependsOnReadState() {
         User recipient = owner();
         User other = owner();
@@ -175,6 +194,44 @@ class PostgresIntegrationTest {
         var entry = ReleaseCorrectionsTest.entry(id,"2026-01-01",type,distance,quantity,"40");
         entry.setId(null); entry.setPricePerLiter(new BigDecimal("1.5")); entry.setDrivingType(DrivingType.normal); entry.setTireType(TireType.summer); entry.setVehicle(vehicle); entry.setOdometer(1000 + id * 100); return entry;
     }
+    @Test void batchPrivacyRollsBackWhenAnyVehicleIsUnavailable() {
+        User user = owner();
+        Vehicle first = vehicle(user), other = vehicle(owner());
+        assertFalse(user.getProfilePublic());
+        var privacy = new UserPrivacyDTO();
+        privacy.setProfilePublic(true);
+        var prefs = new UserPrivacyDTO.VehiclePrivacy(first.getId(), true, true, false, true);
+        privacy.setVehicles(java.util.List.of(prefs, new UserPrivacyDTO.VehiclePrivacy(other.getId(), true, true, true, true)));
+        assertThrows(ResponseStatusException.class, () -> bean(UserService.class).updatePrivacy(user.getEmail(), privacy));
+        assertFalse(Boolean.TRUE.equals(bean(VehicleRepository.class).findById(first.getId()).orElseThrow().getIsPublic()));
+        assertFalse(bean(UserRepository.class).findByEmail(user.getEmail()).getProfilePublic());
+        privacy.setVehicles(java.util.List.of(prefs));
+        bean(UserService.class).updatePrivacy(user.getEmail(), privacy);
+        assertEquals(1, bean(UserService.class).getPublicProfile(user.getUsername(), null).vehicles().size());
+        var vehicles = bean(VehicleRepository.class);
+        tx.executeWithoutResult(status -> vehicles.findById(first.getId()).orElseThrow().setAvgConsumption(5.25));
+        var page = org.springframework.data.domain.PageRequest.of(0, 1);
+        assertEquals(1, vehicles.getGlobalRanking(page).size());
+        assertEquals(first.getId(), vehicles.getFriendsRanking(user.getId(), page).get(0).getVehicleId());
+    }
+
+    @Test void zeroDistanceBoundaryAndTripMatchOnEveryPage() {
+        User user = owner();
+        Vehicle car = vehicle(user);
+        var base = entry(car, 1, RefuelingType.initial, "0", "40");
+        var reset = entry(car, 2, RefuelingType.complete, "0", "10");
+        var last = entry(car, 3, RefuelingType.complete, "100", "10");
+        last.setDrivingMinutes(90);
+        bean(FuelingRepository.class).saveAllAndFlush(java.util.List.of(base, reset, last));
+        var history = bean(HistoryService.class);
+        var row = history.statistics(car.getId(), user.getEmail()).get(2);
+        assertEquals(90L, row.verifiedMinutes());
+        assertEquals(0, new BigDecimal("10").compareTo(row.displayConsumption()));
+        assertEquals(row.displayConsumption(), history.fuelings(car.getId(),user.getEmail(),1,1).content().get(0).displayConsumption());
+        assertTrue(history.expenseSeries(car.getId(), user.getEmail()).isEmpty());
+        assertEquals(0, bean(ExpenseRepository.class).badgeCounts(car.getId(), java.util.Set.of(ExpenseType.maintenance)).getTotal());
+    }
+
     @Test void registrationLoginGoogleAndPrivateProfilesPersistCorrectly() {
         User user = owner();
         var login = new UserLoginDTO(); login.setEmail(user.getEmail()); login.setPassword("ExamplePass1");
