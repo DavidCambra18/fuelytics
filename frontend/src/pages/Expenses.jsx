@@ -333,9 +333,6 @@ export default function Expenses() {
               <div><dt>Gasto mensual promedio</dt><dd>{formatMoney(monthlyAverageCost)} <span>€</span></dd></div>
               <div><dt>Gasto anual</dt><dd>{formatMoney(yearlyCost)} <span>€</span></dd></div>
             </dl>
-            {history.summary.netOwnershipCost != null && (
-              <p className="mb-6 text-sm">Coste neto de propiedad <strong>{formatMoney(Number(history.summary.netOwnershipCost))} €</strong></p>
-            )}
             <div className="fl-ledger-heading">
               <h3 className="fl-section-title">Historial</h3>
               <p className="fl-ledger-count">{totalItems} {totalItems === 1 ? "registro" : "registros"}</p>

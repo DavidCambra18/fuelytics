@@ -15,7 +15,7 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/
 - Campana de notificaciones para logros desbloqueados y solicitudes de amistad recibidas o aceptadas.
 - Avisos en la campana cuando un mantenimiento se acerca a su fecha o kilometraje, con acceso directo al recordatorio.
 
-- Registro de la compra y venta de vehículos en el historial de gastos. Ambas operaciones quedan fuera de los gastos de uso y se incluyen en el coste neto de propiedad.
+- Registro de la compra y venta de vehículos en el historial de gastos. Ambas operaciones quedan fuera de los gastos de uso.
 
 ### Mejorado
 
