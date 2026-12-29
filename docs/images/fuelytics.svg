@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1280" height="254" viewBox="0 0 1280 254" role="img" aria-labelledby="title description">
+  <title id="title">Fuelytics</title>
+  <desc id="description">Dos gotas de combustible junto al nombre de Fuelytics y una ruta sobre un mapa topográfico.</desc>
+  <defs>
+    <linearGradient id="sky" x2="1" y2=".2">
+      <stop stop-color="#08131e"/>
+      <stop offset=".62" stop-color="#0e2230"/>
+      <stop offset="1" stop-color="#0b3239"/>
+    </linearGradient>
+    <linearGradient id="fade">
+      <stop stop-color="#08131e"/>
+      <stop offset=".32" stop-color="#091824"/>
+      <stop offset=".63" stop-color="#0b1c29" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="road">
+      <stop stop-color="#22caba"/>
+      <stop offset="1" stop-color="#98ffda"/>
+    </linearGradient>
+    <pattern id="grid" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.2" fill="#9ad5e2" fill-opacity=".15"/>
+    </pattern>
+    <clipPath id="frame"><rect width="1280" height="254" rx="26"/></clipPath>
+    <path id="ridge" d="M-138 -14C-126 -69 -53 -52 -20 -99S56 -146 101 -88S132 -39 161 -1S109 45 63 48S5 109 -46 96S-155 52 -138 -14Z"/>
+    <g id="terrain" fill="none" stroke="#62bab9" stroke-width="1" stroke-opacity=".23">
+      <use xlink:href="#ridge" transform="scale(.25)"/>
+      <use xlink:href="#ridge" transform="scale(.42)"/>
+      <use xlink:href="#ridge" transform="scale(.6)"/>
+      <use xlink:href="#ridge" transform="scale(.78)"/>
+      <use xlink:href="#ridge" transform="scale(.95)"/>
+      <use xlink:href="#ridge" transform="scale(1.13)"/>
+      <use xlink:href="#ridge" transform="scale(1.31)"/>
+      <use xlink:href="#ridge" transform="scale(1.49)"/>
+      <use xlink:href="#ridge" transform="scale(1.67)"/>
+      <use xlink:href="#ridge" transform="scale(1.85)"/>
+    </g>
+    <path id="route" d="M696 190C793 190 762 71 853 93C893 103 903 168 961 168C1038 168 1032 83 1115 83"/>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="1280" height="254" fill="url(#sky)"/>
+    <rect width="1280" height="254" fill="url(#grid)"/>
+    <use xlink:href="#terrain" transform="translate(714 -68) rotate(34) scale(1.12 .92)"/>
+    <use xlink:href="#terrain" transform="translate(1032 338) rotate(-23) scale(1.35 .94)"/>
+    <use xlink:href="#terrain" transform="translate(1276 -38) rotate(-12) scale(.96 .77)"/>
+    <rect width="1280" height="254" fill="url(#fade)"/>
+    <g fill="none" stroke-linecap="round">
+      <use xlink:href="#route" stroke="#081e2b" stroke-width="17"/>
+      <use xlink:href="#route" stroke="#36e2ca" stroke-opacity=".18" stroke-width="13"/>
+      <use xlink:href="#route" stroke="url(#road)" stroke-width="5"/>
+      <path d="M1115 83C1184 83 1187 147 1305 112" stroke="#94f9da" stroke-opacity=".52" stroke-width="3.5" stroke-dasharray="3 11"/>
+    </g>
+    <circle cx="696" cy="190" r="16" fill="#35decb" fill-opacity=".17"/>
+    <circle cx="696" cy="190" r="7" stroke="#32daca" stroke-width="4" fill="#081e2b"/>
+    <circle cx="961" cy="168" r="7" stroke="#63e8c7" stroke-width="4" fill="#081e2b"/>
+    <circle cx="1115" cy="83" r="33" fill="#87fada" fill-opacity=".10"/>
+    <circle cx="1115" cy="83" r="24" fill="#90fddc"/>
+    <path d="M1127 71L1119 95L1113 85L1103 80Z" fill="#092530" stroke="#092530" stroke-linejoin="round" stroke-width="2"/>
+    <rect x="76" y="71" width="112" height="112" rx="35" fill="#0c282f" stroke="#215058" stroke-width="2"/>
+    <g fill="none" stroke="#57ebd5" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M116 108C113 117 103 120 103 130A13 13 0 0 0 129 130C129 120 119 117 116 108Z"/>
+      <path d="M133 108L140 96C144 112 162 118 162 135A22 22 0 0 1 124 150"/>
+    </g>
+    <text x="218" y="161" fill="#f1f7fa" font-family="Arial, Helvetica, sans-serif" font-size="102" font-weight="700" letter-spacing="-3" textLength="426" lengthAdjust="spacingAndGlyphs">Fuelytics<tspan fill="#42dec9">.</tspan></text>
+  </g>
+</svg>
