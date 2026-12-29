@@ -28,6 +28,15 @@
           "value": "same-origin-allow-popups"
         }
       ]
+    },
+    {
+      "source": "/(login|register|dashboard|ranking|friends|settings|calculator|my-profile|users/.*|public/vehicles/.*|vehicles/.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
     }
   ],
   "rewrites": [
