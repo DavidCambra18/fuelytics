@@ -65,6 +65,7 @@ public class Vehicle {
 
     private Boolean isPublic = false;
     private Boolean showFuelData = true;
+    private Boolean showStationBrand = false;
     private Boolean showExpenses = false;
     private Boolean showStatistics = true;
 
@@ -205,6 +206,9 @@ public class Vehicle {
     public void setIsPublic(Boolean isPublic) {
         this.isPublic = isPublic;
     }
+
+    public Boolean getShowStationBrand() { return showStationBrand; }
+    public void setShowStationBrand(Boolean showStationBrand) { this.showStationBrand = showStationBrand; }
 
     public Boolean getShowFuelData() {
         return showFuelData;

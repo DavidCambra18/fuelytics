@@ -151,6 +151,7 @@ export default function Settings() {
             year: vehicle.year,
             isPublic: Boolean(vehicle.isPublic),
             showFuelData: Boolean(vehicle.showFuelData),
+            showStationBrand: Boolean(vehicle.showStationBrand),
             showExpenses: Boolean(vehicle.showExpenses),
             showStatistics: Boolean(vehicle.showStatistics),
           }))
@@ -326,6 +327,7 @@ export default function Settings() {
             ...vehicle,
             isPublic: false,
             showFuelData: false,
+            showStationBrand: false,
             showExpenses: false,
             showStatistics: false,
           };
@@ -338,6 +340,7 @@ export default function Settings() {
         return {
           ...vehicle,
           [field]: checked,
+          ...(field === "showFuelData" && !checked && { showStationBrand: false }),
         };
       })
     );
@@ -351,9 +354,10 @@ export default function Settings() {
     setSavingPrivacy(true);
     setError("");
     try {
-      const changes = vehicles.map(({ id, isPublic, showFuelData, showExpenses, showStatistics }) => ({
+      const changes = vehicles.map(({ id, isPublic, showFuelData, showStationBrand, showExpenses, showStatistics }) => ({
         id, isPublic: Boolean(isPublic),
         showFuelData: Boolean(isPublic && showFuelData),
+        showStationBrand: Boolean(isPublic && showFuelData && showStationBrand),
         showExpenses: Boolean(isPublic && showExpenses),
         showStatistics: Boolean(isPublic && showStatistics),
       }));
@@ -650,6 +654,14 @@ export default function Settings() {
                                           onChange={(checked) => handleVehicleChange(vehicle.id, "showFuelData", checked)}
                                           label="Mostrar repostajes"
                                           hint="Permite hacer públicos los repostajes asociados al vehículo, como historial de repostajes y consumos medios."
+                                        />
+
+                                        <Toggle
+                                          checked={vehicle.showStationBrand}
+                                          disabled={savingPrivacy || secondaryDisabled || !vehicle.showFuelData}
+                                          onChange={(checked) => handleVehicleChange(vehicle.id, "showStationBrand", checked)}
+                                          label="Mostrar la marca de la gasolinera o punto de recarga"
+                                          hint="Solo se comparte la marca reconocida. El nombre privado y la ubicación quedan ocultos."
                                         />
 
                                         <Toggle

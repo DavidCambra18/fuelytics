@@ -13,6 +13,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -23,11 +25,17 @@ import javax.net.ssl.SSLParameters;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataAccessException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import com.fuelytics.backend.dto.GasStationDTO;
 import com.fuelytics.backend.dto.GasStationSearchResponseDTO;
+import com.fuelytics.backend.entity.GasStation;
+import com.fuelytics.backend.repository.GasStationRepository;
+import com.fuelytics.backend.repository.GasStationRepository.Catalog;
+
+import jakarta.annotation.PostConstruct;
 import tools.jackson.core.JsonParser;
 import tools.jackson.core.JsonToken;
 import tools.jackson.databind.json.JsonMapper;
@@ -39,18 +47,21 @@ public class GasStationService {
     private static final JsonMapper JSON_MAPPER = JsonMapper.builder().build();
     private static final int REFRESH_ATTEMPTS = 3;
     private static final Duration RETRY_DELAY = Duration.ofSeconds(2);
+    private final GasStationRepository repository;
     private final HttpClient httpClient;
     private final String sourceUrl;
     private final Duration requestTimeout;
     private final double defaultRadiusKm;
     private final AtomicReference<CachedStations> cache = new AtomicReference<>(
-            new CachedStations(List.of(), Instant.EPOCH, false, ""));
+            new CachedStations(new Catalog(List.of(), null), null, false, ""));
 
     public GasStationService(
+            GasStationRepository repository,
             @Value("${app.gas-stations.source-url:https://energia.serviciosmin.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/EstacionesTerrestres/}") String sourceUrl,
             @Value("${app.gas-stations.radius-km:15}") double defaultRadiusKm,
             @Value("${app.gas-stations.connect-timeout-seconds:80}") long connectTimeoutSeconds,
             @Value("${app.gas-stations.request-timeout-seconds:80}") long requestTimeoutSeconds) {
+        this.repository = repository;
         this.sourceUrl = sourceUrl;
         this.defaultRadiusKm = defaultRadiusKm;
         this.requestTimeout = Duration.ofSeconds(requestTimeoutSeconds);
@@ -62,6 +73,19 @@ public class GasStationService {
                 .version(HttpClient.Version.HTTP_1_1)
                 .sslParameters(sslParameters)
                 .build();
+    }
+
+    @PostConstruct
+    void restoreCatalog() {
+        try {
+            Catalog saved = repository.loadActive();
+            if (!saved.stations().isEmpty()) {
+                cache.set(new CachedStations(saved, saved.modifiedAt(), false, ""));
+                log.info("Restored {} gas stations from PostgreSQL", saved.stations().size());
+            }
+        } catch (RuntimeException error) {
+            log.error("Cannot restore gas stations. Check the gas_stations migration.", error);
+        }
     }
 
     @Scheduled(initialDelayString = "${app.gas-stations.initial-delay-ms:1000}",
@@ -82,11 +106,12 @@ public class GasStationService {
         String normalizedFuel = normalizeFuelType(fuelType);
         double effectiveRadiusKm = radiusKm != null && radiusKm > 0 ? radiusKm : defaultRadiusKm;
 
-        List<GasStationDTO> stations = cached.stations().stream()
+        List<GasStationDTO> stations = cached.catalog().stations().stream()
+                .filter(GasStation::hasCoordinates)
                 // Cheap latitude bound before the exact great-circle calculation.
-                .filter(s -> lat == null || lng == null || Math.abs(s.latitude - lat) <= effectiveRadiusKm / 110.0)
+                .filter(s -> lat == null || lng == null || Math.abs(s.latitude() - lat) <= effectiveRadiusKm / 110.0)
                 .filter(s -> s.priceFor(normalizedFuel) != null)
-                .map(station -> station.toDto(normalizedFuel, lat, lng))
+                .map(station -> toDto(station, normalizedFuel, lat, lng))
                 .filter(dto -> matchesArea(dto, municipio, provincia))
                 .filter(dto -> matchesRadius(dto, effectiveRadiusKm))
                 .sorted(Comparator
@@ -107,39 +132,53 @@ public class GasStationService {
     }
 
     public void refreshCache() {
-        Exception lastError = null;
+        List<GasStation> stations;
 
-        for (int attempt = 1; attempt <= REFRESH_ATTEMPTS; attempt++) {
+        for (int attempt = 1; ; attempt++) {
             try {
-                List<GasStationRecord> stations = fetchStations();
-                cache.set(new CachedStations(stations, Instant.now(), true, ""));
-                log.info("Gas station cache refreshed with {} stations", stations.size());
-                return;
+                stations = fetchStations();
+                break;
             } catch (InterruptedException error) {
                 Thread.currentThread().interrupt();
                 keepPreviousCache("La actualización fue interrumpida");
                 return;
             } catch (IOException | RuntimeException error) {
-                lastError = error;
                 log.warn("Gas station refresh attempt {}/{} failed: {}", attempt, REFRESH_ATTEMPTS,
                         error.getMessage());
 
-                if (attempt < REFRESH_ATTEMPTS) {
-                    try {
-                        Thread.sleep(RETRY_DELAY.toMillis());
-                    } catch (InterruptedException interrupted) {
-                        Thread.currentThread().interrupt();
-                        keepPreviousCache("La actualización fue interrumpida");
-                        return;
-                    }
+                if (attempt == REFRESH_ATTEMPTS) {
+                    keepPreviousCache("No se pudo actualizar la fuente de precios");
+                    return;
+                }
+                try {
+                    Thread.sleep(RETRY_DELAY.toMillis());
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    keepPreviousCache("La actualización fue interrumpida");
+                    return;
                 }
             }
         }
 
-        keepPreviousCache(lastError == null ? "No se pudo actualizar la fuente de precios" : lastError.getMessage());
+        try {
+            Catalog saved = repository.synchronize(cache.get().catalog(), stations);
+            cache.set(new CachedStations(saved, Instant.now(), true, ""));
+            log.info("Synchronized {} gas stations", saved.stations().size());
+        } catch (DataAccessException error) {
+            log.error("Cannot persist gas stations. Check the gas_stations migration.", error);
+            // Keep the map usable on a fresh instance while the database is unavailable.
+            if (cache.get().catalog().modifiedAt() == null) {
+                cache.set(new CachedStations(new Catalog(stations, null), Instant.now(), true, ""));
+            } else {
+                keepPreviousCache("No se pudo guardar el catálogo de gasolineras");
+            }
+        } catch (RuntimeException error) {
+            log.error("Cannot synchronize gas stations", error);
+            keepPreviousCache("No se pudo guardar el catálogo de gasolineras");
+        }
     }
 
-    private List<GasStationRecord> fetchStations() throws IOException, InterruptedException {
+    private List<GasStation> fetchStations() throws IOException, InterruptedException {
         HttpRequest request = HttpRequest.newBuilder(URI.create(sourceUrl))
                 .timeout(requestTimeout)
                 .GET()
@@ -153,9 +192,9 @@ public class GasStationService {
                 throw new IllegalStateException("La API pública respondió con estado " + response.statusCode());
             }
 
-            List<GasStationRecord> stations = parseStations(payload);
-            if (stations.isEmpty()) {
-                throw new IllegalStateException("La API pública no devolvió estaciones válidas");
+            List<GasStation> stations = parseStations(payload);
+            if (stations.stream().noneMatch(s -> s.hasCoordinates() && !s.prices().isEmpty())) {
+                throw new IllegalArgumentException("La lista no contiene estaciones con ubicación y precios");
             }
             return stations;
         }
@@ -163,11 +202,11 @@ public class GasStationService {
 
     private void keepPreviousCache(String message) {
         CachedStations previous = cache.get();
-        cache.set(new CachedStations(previous.stations(), previous.updatedAt(), false, message));
+        cache.set(new CachedStations(previous.catalog(), previous.updatedAt(), false, message));
         log.warn("Unable to refresh gas station cache: {}", message);
     }
 
-    static List<GasStationRecord> parseStations(String payload) {
+    static List<GasStation> parseStations(String payload) {
         if (payload == null || payload.isBlank()) {
             throw new IllegalArgumentException("La API pública devolvió una respuesta vacía");
         }
@@ -175,50 +214,127 @@ public class GasStationService {
         return parseStations(new ByteArrayInputStream(payload.getBytes(StandardCharsets.UTF_8)));
     }
 
-    private static List<GasStationRecord> parseStations(InputStream payload) {
-        try {
-            List<GasStationRecord> stations = new ArrayList<>();
-            boolean stationListFound = false;
-
-            try (JsonParser parser = JSON_MAPPER.createParser(payload)) {
-                while (parser.nextToken() != null) {
-                    if (parser.currentToken() == JsonToken.PROPERTY_NAME
-                            && "ListaEESSPrecio".equals(parser.currentName())) {
-                        stationListFound = true;
-                        if (parser.nextToken() != JsonToken.START_ARRAY) {
-                            throw new IllegalArgumentException("La lista de estaciones no tiene un formato válido");
-                        }
-
-                        while (parser.nextToken() == JsonToken.START_OBJECT) {
-                            Map<String, String> fields = new java.util.LinkedHashMap<>();
-                            while (parser.nextToken() != JsonToken.END_OBJECT) {
-                                String name = parser.currentName();
-                                JsonToken valueToken = parser.nextToken();
-                                fields.put(name, valueToken == JsonToken.VALUE_NULL ? null : parser.getValueAsString());
-                                if (valueToken == JsonToken.START_OBJECT || valueToken == JsonToken.START_ARRAY) {
-                                    parser.skipChildren();
-                                }
-                            }
-                            GasStationRecord station = GasStationRecord.fromFields(fields);
-                            if (station != null) {
-                                stations.add(station);
-                            }
-                        }
-                        break;
+    private static List<GasStation> parseStations(InputStream payload) {
+        List<GasStation> stations = new ArrayList<>();
+        var ids = new HashSet<String>();
+        try (JsonParser parser = JSON_MAPPER.createParser(payload)) {
+            if (parser.nextToken() != JsonToken.START_OBJECT) {
+                throw new IllegalArgumentException("La respuesta no es un objeto");
+            }
+            while (parser.nextToken() == JsonToken.PROPERTY_NAME) {
+                String key = parser.currentName();
+                JsonToken value = parser.nextToken();
+                if ("ResultadoConsulta".equals(key) && !"OK".equalsIgnoreCase(parser.getValueAsString())) {
+                    throw new IllegalArgumentException("El Ministerio no ha devuelto un catálogo válido");
+                }
+                if (!"ListaEESSPrecio".equals(key)) {
+                    parser.skipChildren();
+                    continue;
+                }
+                if (value != JsonToken.START_ARRAY) {
+                    throw new IllegalArgumentException("La lista de estaciones no tiene un formato válido");
+                }
+                while (parser.nextToken() == JsonToken.START_OBJECT) {
+                    Map<String, String> fields = new HashMap<>();
+                    while (parser.nextToken() == JsonToken.PROPERTY_NAME) {
+                        String field = parser.currentName();
+                        parser.nextToken();
+                        fields.put(field, parser.getValueAsString(""));
+                        parser.skipChildren();
                     }
+                    GasStation station = fromFields(fields);
+                    if (!ids.add(station.externalId())) {
+                        throw new IllegalArgumentException("La respuesta contiene un IDEESS duplicado");
+                    }
+                    stations.add(station);
+                }
+                if (parser.currentToken() != JsonToken.END_ARRAY) {
+                    throw new IllegalArgumentException("La lista de estaciones está incompleta");
                 }
             }
-
-            if (!stationListFound) {
-                throw new IllegalArgumentException("La respuesta no contiene la lista de estaciones");
+            if (stations.isEmpty() || parser.currentToken() != JsonToken.END_OBJECT || parser.nextToken() != null) {
+                throw new IllegalArgumentException("No se recibió un catálogo completo");
             }
             return stations;
+        } catch (IllegalArgumentException error) {
+            throw error;
         } catch (Exception error) {
-            if (error instanceof IllegalArgumentException illegalArgumentException) {
-                throw illegalArgumentException;
-            }
             throw new IllegalArgumentException("No se pudo interpretar la respuesta de gasolineras", error);
         }
+    }
+
+    private static GasStation fromFields(Map<String, String> fields) {
+        Map<String, Double> prices = new HashMap<>();
+        fields.forEach((field, value) -> {
+            if (field.startsWith("Precio ") && !value.isBlank()) {
+                prices.put(field.substring("Precio ".length()), parseDouble(value));
+            }
+        });
+        return new GasStation(
+                fields.getOrDefault("IDEESS", "").trim(),
+                fields.getOrDefault("Rótulo", ""),
+                fields.getOrDefault("Dirección", ""),
+                fields.getOrDefault("C.P.", ""),
+                fields.getOrDefault("Localidad", ""),
+                fields.getOrDefault("Municipio", ""),
+                fields.getOrDefault("IDMunicipio", ""),
+                fields.getOrDefault("Provincia", ""),
+                fields.getOrDefault("IDProvincia", ""),
+                fields.getOrDefault("IDCCAA", ""),
+                parseDouble(fields.get("Latitud")),
+                parseDouble(fields.get("Longitud (WGS84)")),
+                fields.getOrDefault("Horario", ""),
+                fields.getOrDefault("Margen", ""),
+                fields.getOrDefault("Tipo Venta", ""),
+                prices);
+    }
+
+    private static Double parseDouble(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        double parsed = Double.parseDouble(value.replace(',', '.'));
+        if (!Double.isFinite(parsed)) {
+            throw new IllegalArgumentException("Valor numérico no válido");
+        }
+        return parsed;
+    }
+
+    static GasStationDTO toDto(GasStation station, String fuelType, Double lat, Double lng) {
+        return new GasStationDTO(
+                station.externalId(), station.name(), station.name(), station.address(), station.postalCode(),
+                station.municipality(), station.municipalityId(), station.province(), station.provinceId(),
+                station.latitude(), station.longitude(), station.schedule(), station.margin(), fuelType,
+                labelFor(fuelType), station.priceFor(fuelType), distanceTo(station, lat, lng));
+    }
+
+    private static Double distanceTo(GasStation station, Double userLat, Double userLng) {
+        if (userLat == null || userLng == null) {
+            return null;
+        }
+
+        double earthRadiusKm = 6371.0;
+        double dLat = Math.toRadians(userLat - station.latitude());
+        double dLng = Math.toRadians(userLng - station.longitude());
+        double a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+                + Math.cos(Math.toRadians(station.latitude())) * Math.cos(Math.toRadians(userLat))
+                        * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+        double c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return earthRadiusKm * c;
+    }
+
+    private static String labelFor(String fuelType) {
+        return switch (fuelType) {
+            case "dieselPremium" -> "Diésel premium";
+            case "gasoline95" -> "Gasolina 95";
+            case "gasoline98" -> "Gasolina 98";
+            case "glp" -> "GLP";
+            case "gnc" -> "GNC";
+            case "gnl" -> "GNL";
+            case "biodiesel" -> "Biodiésel";
+            case "bioethanol" -> "Bioetanol";
+            default -> "Diésel";
+        };
     }
 
     private boolean matchesArea(GasStationDTO station, String municipio, String provincia) {
@@ -315,207 +431,6 @@ public class GasStationService {
         return withoutAccents.toLowerCase(Locale.ROOT).trim();
     }
 
-    private record CachedStations(List<GasStationRecord> stations, Instant updatedAt, boolean ready, String lastError) {
-    }
-
-    static final class GasStationRecord {
-
-        private final String id;
-        private final String brand;
-        private final String name;
-        private final String address;
-        private final String postalCode;
-        private final String municipality;
-        private final String municipalityId;
-        private final String province;
-        private final String provinceId;
-        private final Double latitude;
-        private final Double longitude;
-        private final String schedule;
-        private final String margin;
-        private final Double dieselPrice;
-        private final Double dieselPremiumPrice;
-        private final Double gasoline95Price;
-        private final Double gasoline98Price;
-        private final Double glpPrice;
-        private final Double gncPrice;
-        private final Double gnlPrice;
-        private final Double biodieselPrice;
-        private final Double bioethanolPrice;
-
-        private GasStationRecord(
-                String id,
-                String brand,
-                String name,
-                String address,
-                String postalCode,
-                String municipality,
-                String municipalityId,
-                String province,
-                String provinceId,
-                Double latitude,
-                Double longitude,
-                String schedule,
-                String margin,
-                Double dieselPrice,
-                Double dieselPremiumPrice,
-                Double gasoline95Price,
-                Double gasoline98Price,
-                Double glpPrice,
-                Double gncPrice,
-                Double gnlPrice,
-                Double biodieselPrice,
-                Double bioethanolPrice) {
-            this.id = id;
-            this.brand = brand;
-            this.name = name;
-            this.address = address;
-            this.postalCode = postalCode;
-            this.municipality = municipality;
-            this.municipalityId = municipalityId;
-            this.province = province;
-            this.provinceId = provinceId;
-            this.latitude = latitude;
-            this.longitude = longitude;
-            this.schedule = schedule;
-            this.margin = margin;
-            this.dieselPrice = dieselPrice;
-            this.dieselPremiumPrice = dieselPremiumPrice;
-            this.gasoline95Price = gasoline95Price;
-            this.gasoline98Price = gasoline98Price;
-            this.glpPrice = glpPrice;
-            this.gncPrice = gncPrice;
-            this.gnlPrice = gnlPrice;
-            this.biodieselPrice = biodieselPrice;
-            this.bioethanolPrice = bioethanolPrice;
-        }
-
-        static GasStationRecord fromFields(Map<String, String> fields) {
-            Double latitude = parseDouble(fields.get("Latitud"));
-            Double longitude = parseDouble(fields.get("Longitud (WGS84)"));
-
-            if (latitude == null || longitude == null) {
-                return null;
-            }
-
-            return new GasStationRecord(
-                    fields.getOrDefault("IDEESS", ""),
-                    fields.getOrDefault("Rótulo", ""),
-                    fields.getOrDefault("Rótulo", ""),
-                    fields.getOrDefault("Dirección", ""),
-                    fields.getOrDefault("C.P.", ""),
-                    fields.getOrDefault("Municipio", ""),
-                    fields.getOrDefault("IDMunicipio", ""),
-                    fields.getOrDefault("Provincia", ""),
-                    fields.getOrDefault("IDProvincia", ""),
-                    latitude,
-                    longitude,
-                    fields.getOrDefault("Horario", ""),
-                    fields.getOrDefault("Margen", ""),
-                    parsePrice(fields, "Precio Gasoleo A"),
-                    parsePrice(fields, "Precio Gasoleo Premium"),
-                    parsePreferredPrice(fields, "Precio Gasolina 95 E5", "Precio Gasolina 95 E10",
-                            "Precio Gasolina 95 E25"),
-                    parsePreferredPrice(fields, "Precio Gasolina 98 E5", "Precio Gasolina 98 E10"),
-                    parsePrice(fields, "Precio Gases licuados del petróleo"),
-                    parsePrice(fields, "Precio Gas Natural Comprimido"),
-                    parsePrice(fields, "Precio Gas Natural Licuado"),
-                    parsePrice(fields, "Precio Biodiesel"),
-                    parsePrice(fields, "Precio Bioetanol"));
-        }
-
-        GasStationDTO toDto(String fuelType, Double userLat, Double userLng) {
-            Double price = priceFor(fuelType);
-            Double distance = distanceTo(userLat, userLng);
-
-            return new GasStationDTO(
-                    id,
-                    brand,
-                    name == null || name.isBlank() ? brand : name,
-                    address,
-                    postalCode,
-                    municipality,
-                    municipalityId,
-                    province,
-                    provinceId,
-                    latitude,
-                    longitude,
-                    schedule,
-                    margin,
-                    fuelType,
-                    labelFor(fuelType),
-                    price,
-                    distance);
-        }
-
-        Double priceFor(String fuelType) {
-            return switch (fuelType) {
-                case "dieselPremium" -> dieselPremiumPrice;
-                case "gasoline95" -> gasoline95Price;
-                case "gasoline98" -> gasoline98Price;
-                case "glp" -> glpPrice;
-                case "gnc" -> gncPrice;
-                case "gnl" -> gnlPrice;
-                case "biodiesel" -> biodieselPrice;
-                case "bioethanol" -> bioethanolPrice;
-                default -> dieselPrice;
-            };
-        }
-
-        Double distanceTo(Double userLat, Double userLng) {
-            if (userLat == null || userLng == null) {
-                return null;
-            }
-
-            double earthRadiusKm = 6371.0;
-            double dLat = Math.toRadians(userLat - latitude);
-            double dLng = Math.toRadians(userLng - longitude);
-            double a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
-                    + Math.cos(Math.toRadians(latitude)) * Math.cos(Math.toRadians(userLat))
-                            * Math.sin(dLng / 2) * Math.sin(dLng / 2);
-            double c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-            return earthRadiusKm * c;
-        }
-
-        private static Double parsePrice(Map<String, String> fields, String key) {
-            return parseDouble(fields.get(key));
-        }
-
-        private static Double parsePreferredPrice(Map<String, String> fields, String... keys) {
-            for (String key : keys) {
-                Double value = parsePrice(fields, key);
-                if (value != null) {
-                    return value;
-                }
-            }
-
-            return null;
-        }
-
-        private static Double parseDouble(String value) {
-            if (value == null || value.isBlank()) {
-                return null;
-            }
-
-            try {
-                return Double.parseDouble(value.replace(',', '.'));
-            } catch (NumberFormatException error) {
-                return null;
-            }
-        }
-
-        private static String labelFor(String fuelType) {
-            return switch (fuelType) {
-                case "dieselPremium" -> "Diésel premium";
-                case "gasoline95" -> "Gasolina 95";
-                case "gasoline98" -> "Gasolina 98";
-                case "glp" -> "GLP";
-                case "gnc" -> "GNC";
-                case "gnl" -> "GNL";
-                case "biodiesel" -> "Biodiésel";
-                case "bioethanol" -> "Bioetanol";
-                default -> "Diésel";
-            };
-        }
+    private record CachedStations(Catalog catalog, Instant updatedAt, boolean ready, String lastError) {
     }
 }

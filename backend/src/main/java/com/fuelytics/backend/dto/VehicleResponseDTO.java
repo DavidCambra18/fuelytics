@@ -24,6 +24,7 @@ public class VehicleResponseDTO {
     private Integer fuelEntriesCount;
     private Boolean isPublic;
     private Boolean showFuelData;
+    private Boolean showStationBrand;
     private Boolean showExpenses;
     private Boolean showStatistics;
 
@@ -146,6 +147,9 @@ public class VehicleResponseDTO {
     public void setIsPublic(Boolean isPublic) {
         this.isPublic = isPublic;
     }
+
+    public Boolean getShowStationBrand() { return showStationBrand; }
+    public void setShowStationBrand(Boolean showStationBrand) { this.showStationBrand = showStationBrand; }
 
     public Boolean getShowFuelData() {
         return showFuelData;

@@ -13,6 +13,7 @@ import com.fuelytics.backend.entity.enums.TireType;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -96,6 +97,12 @@ public class FuelEntry {
 
     @Column(columnDefinition = "TEXT")
     private String notes;
+
+    @Embedded
+    private FuelStation station;
+
+    public FuelStation getStation() { return station; }
+    public void setStation(FuelStation station) { this.station = station; }
 
     public Integer getId() {
         return id;

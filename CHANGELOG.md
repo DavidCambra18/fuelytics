@@ -8,6 +8,8 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/
 
 ### Añadido
 
+- Catálogo de gasolineras en PostgreSQL con actualización automática cada 30 minutos. El mapa recupera los últimos precios guardados al reiniciar la API.
+- Gasolinera opcional al registrar y editar repostajes, con búsqueda, cercanía y sitios recientes. También se pueden introducir gasolineras y puntos de recarga a mano. En Privacidad se puede compartir solo la marca por vehículo.
 - Selección de energía en las estadísticas de vehículos mixtos y datos del TRIP en los PDF.
 - Paginación de avisos y clasificación. Puede consultarse el historial de avisos anterior a los últimos veinte.
 - Sesiones web mediante cookies HttpOnly. Al actualizar, será necesario iniciar sesión de nuevo.

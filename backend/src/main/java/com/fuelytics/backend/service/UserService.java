@@ -152,6 +152,8 @@ public class UserService {
                         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Vehículo no disponible"));
                 vehicle.setIsPublic(item.isPublic());
                 vehicle.setShowFuelData(item.isPublic() && item.showFuelData());
+                vehicle.setShowStationBrand(item.isPublic() && item.showFuelData()
+                        && Boolean.TRUE.equals(item.showStationBrand()));
                 vehicle.setShowExpenses(item.isPublic() && item.showExpenses());
                 vehicle.setShowStatistics(item.isPublic() && item.showStatistics());
             }

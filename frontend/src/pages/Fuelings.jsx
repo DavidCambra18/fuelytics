@@ -1,9 +1,11 @@
 import { DrivingReadings, OnboardFields } from "../components/DrivingData";
+import FuelStationPicker from "../components/FuelStationPicker";
+import { stationAddress, stationAfterFuelChange, stationInput } from "../utils/fuelStation";
 import { localDate } from "../utils/localDate";
 import useActionGuard from "../hooks/useActionGuard";
 import { useId, useState } from "react";
 import { useOutletContext } from "react-router-dom";
-import { Building2, ChevronRight, CircleAlert, CircleHelp, Flame, Fuel, Gauge, Route, Snowflake, Truck, Download, Plus, Pencil, Trash2 } from "lucide-react";
+import { Building2, ChevronRight, CircleAlert, CircleHelp, Flame, Fuel, Gauge, MapPin, Route, Snowflake, Truck, Download, Plus, Pencil, Trash2 } from "lucide-react";
 import { apiFetch } from "../services/api";
 import CustomSelect from "../components/CustomSelect";
 import ExportReportModal from "../components/ExportReportModal";
@@ -47,6 +49,7 @@ function createInitialFormData(vehicle) {
     distance: "",
     liters: "",
     priceTotal: "",
+    station: null,
     drivingType: "normal",
     tireType: "summer",
     highway: false,
@@ -72,6 +75,7 @@ function toFormData(fueling) {
     distance: fueling?.distance ?? "",
     liters: fueling?.liters ?? "",
     priceTotal: fueling?.priceTotal ?? "",
+    station: fueling?.station ?? null,
     drivingType: fueling?.drivingType || "normal",
     tireType: fueling?.tireType || "summer",
     highway: Boolean(fueling?.highway),
@@ -201,6 +205,7 @@ export default function Fuelings() {
   const handleSelectChange = (name, value) => {
     setFormData((current) => ({
       ...current,
+      ...(name === "fuelType" && { station: stationAfterFuelChange(current.station, current.fuelType, value) }),
       [name]: value,
     }));
   };
@@ -234,6 +239,7 @@ export default function Fuelings() {
         distance: toNumber(formData.distance),
         liters: toNumber(formData.liters),
         priceTotal: toNumber(formData.priceTotal),
+        station: stationInput(formData.station),
         drivingType: formData.drivingType,
         tireType: formData.tireType,
         highway: formData.highway,
@@ -513,6 +519,15 @@ export default function Fuelings() {
                     </div>
                   </div>
 
+                  {fueling.station && (
+                    <p className="fl-fueling-station">
+                      <MapPin size={15} aria-hidden="true" />
+                      <span>
+                        <strong>{fueling.station.name}</strong>
+                        {stationAddress(fueling.station) && ` · ${stationAddress(fueling.station)}`}
+                      </span>
+                    </p>
+                  )}
                   <div className="fl-fueling-footer">
                     <DrivingReadings fueling={fueling} vehicleType={selectedVehicle.vehicleType} />
                     {fueling.notes?.trim() && (
@@ -703,6 +718,8 @@ export default function Fuelings() {
                 </div>
               </div>
 
+              <FuelStationPicker key={charging ? "charge" : "fuel"} charging={charging} value={formData.station}
+                onChange={(station) => handleSelectChange("station", station)} />
               </fieldset>
               <fieldset className="fl-vehicle-fieldset"><legend>Conducción y condiciones</legend>
               <div className="fl-form-grid">

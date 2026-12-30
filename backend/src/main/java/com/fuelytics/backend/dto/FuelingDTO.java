@@ -60,6 +60,20 @@ public class FuelingDTO {
     @Size(max = 5000, message = "Las notas no pueden superar 5000 caracteres")
     private String notes;
 
+    public record StationInput(@jakarta.validation.constraints.Positive Long id,
+            @Size(max = 160) String name, @Size(max = 60) String brand) {}
+
+    @jakarta.validation.Valid
+    private StationInput station;
+    private boolean stationProvided;
+
+    public StationInput getStation() { return station; }
+    public boolean hasStation() { return stationProvided; }
+    public void setStation(StationInput station) {
+        this.station = station;
+        this.stationProvided = true;
+    }
+
     public Integer getVehicleId() {
         return vehicleId;
     }

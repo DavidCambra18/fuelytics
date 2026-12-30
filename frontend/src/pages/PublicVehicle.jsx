@@ -235,6 +235,7 @@ export default function PublicVehicle() {
                               <div>
                                 <p className="text-sm font-semibold text-foreground">{fuel.liters} {getQuantityUnitForFuel(fuel.fuelType)} • {fuel.priceTotal} €</p>
                                 <p className="text-xs text-muted-foreground mt-1">{fuel.date} • {fuel.distance} {getOdometerUnit(vehicle.vehicleType)} recorridos</p>
+                                {fuel.stationBrand && <p className="mt-1 text-xs text-primary">{fuel.stationBrand}</p>}
                               </div>
                               <div className="text-right">
                                 <p className="text-sm font-bold text-teal-400">{fuel.boardConsumption != null ? `${fuel.boardConsumption} ${getConsumptionUnitForFuel(vehicle.vehicleType, fuel.fuelType)}` : '---'}</p>

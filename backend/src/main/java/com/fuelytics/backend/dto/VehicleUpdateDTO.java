@@ -40,6 +40,7 @@ public class VehicleUpdateDTO {
     private BigDecimal officialConsumption;
     private Boolean isPublic;
     private Boolean showFuelData;
+    private Boolean showStationBrand;
     private Boolean showExpenses;
     private Boolean showStatistics;
 
@@ -158,6 +159,9 @@ public class VehicleUpdateDTO {
     public void setIsPublic(Boolean isPublic) {
         this.isPublic = isPublic;
     }
+
+    public Boolean getShowStationBrand() { return showStationBrand; }
+    public void setShowStationBrand(Boolean showStationBrand) { this.showStationBrand = showStationBrand; }
 
     public Boolean getShowFuelData() {
         return showFuelData;

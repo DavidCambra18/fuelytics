@@ -13,6 +13,11 @@ public class FuelEntryPublicDTO {
     private BigDecimal distance;
     private BigDecimal boardConsumption;
     private FuelType fuelType;
+    private String stationBrand;
+
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public String getStationBrand() { return stationBrand; }
+    public void setStationBrand(String stationBrand) { this.stationBrand = stationBrand; }
 
     public Integer getId() { return id; }
     public void setId(Integer id) { this.id = id; }

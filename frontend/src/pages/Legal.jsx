@@ -46,6 +46,7 @@ function Privacy() {
       <p>Tu perfil comienza como privado. Tu nombre de usuario puede identificarte ante otros usuarios en las funciones sociales. En <strong>Ajustes → Privacidad</strong> decides si publicas el perfil y, por separado, cada vehículo. Un vehículo público puede aparecer en las clasificaciones. Puedes controlar si compartes también sus repostajes, gastos y estadísticas.</p>
       <p>Los datos públicos pueden consultarse desde fuera de tu cuenta. Si vuelves a hacerlos privados, otras personas podrían conservar copias obtenidas antes del cambio.</p>
       <h2>Mapa y ubicación</h2>
+      <p>Al registrar un repostaje o una recarga puedes guardar el establecimiento en tu historial privado. Si pulsas «Cerca de mí» y das permiso, enviamos tu posición al servidor para buscar gasolineras cercanas. Las coordenadas de la búsqueda no se guardan en el repostaje. Puedes compartir la marca por vehículo en Privacidad. La dirección y el nombre escrito a mano permanecen privados.</p>
       <p>Puedes explorar el mapa sin dar acceso a tu ubicación. Si pulsas el botón de ubicación y das permiso, el navegador centra el mapa y calcula distancias. Al buscar, Fuelytics recibe las coordenadas del centro del mapa, el radio y el combustible elegido. Ese centro puede coincidir con tu posición.</p>
       <p>Al mostrar el mapa, el navegador solicita a OpenStreetMap imágenes de la zona visible y comunica tu dirección IP. Si abres una ruta en Google Maps se envía el destino seleccionado.</p>
       <h2>En qué se basa el tratamiento</h2>

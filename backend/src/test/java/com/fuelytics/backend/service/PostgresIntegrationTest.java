@@ -18,8 +18,11 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.context.annotation.*;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.FileSystemResource;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.jdbc.datasource.init.ScriptUtils;
 import org.springframework.orm.jpa.*;
 import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;
@@ -58,6 +61,10 @@ class PostgresIntegrationTest {
         context = new AnnotationConfigApplicationContext();
         var dataSource = new DriverManagerDataSource(url + "?currentSchema=" + schema, username, password);
         context.registerBean(DataSource.class, () -> dataSource);
+        context.registerBean(JdbcTemplate.class, () -> new JdbcTemplate(dataSource));
+        context.registerBean(GasStationRepository.class);
+        context.registerBean(FuelStationRepository.class);
+        context.registerBean(FuelStationService.class);
         context.register(JpaConfiguration.class);
         context.registerBean(ConsumptionCalculator.class);
         context.registerBean(BadgeService.class, () -> mock(BadgeService.class));
@@ -95,6 +102,62 @@ class PostgresIntegrationTest {
         @Bean PlatformTransactionManager transactionManager(EntityManagerFactory factory) { return new JpaTransactionManager(factory); }
     }
     private <T> T bean(Class<T> type) { return context.getBean(type); }
+
+    @Test void nationalCatalogIsIncrementalAndSurvivesInvalidOrInterruptedImports() {
+        var migration = new ResourceDatabasePopulator(
+                new ClassPathResource("db/migrations/2026-12-30-gas-stations.sql"));
+        migration.execute(bean(DataSource.class));
+        migration.execute(bean(DataSource.class));
+        var repository = bean(GasStationRepository.class);
+        var db = bean(JdbcTemplate.class);
+        var stations = new ArrayList<GasStation>();
+        for (int i = 1; i <= 10; i++) {
+            stations.add(station(i, "1,499"));
+        }
+        var initial = repository.synchronize(repository.loadActive(), stations);
+        var restored = repository.loadActive();
+        assertEquals(new HashSet<>(stations), new HashSet<>(restored.stations()));
+        assertEquals(initial.modifiedAt(), restored.modifiedAt());
+        assertEquals(initial.modifiedAt(), repository.synchronize(restored, stations).modifiedAt());
+        var ids = db.queryForList("SELECT id FROM gas_stations ORDER BY external_id", Long.class);
+
+        var changes = new ArrayList<>(stations);
+        changes.remove(9);
+        changes.set(0, station(1, "1,601"));
+        var updated = repository.synchronize(restored, changes);
+        assertEquals(9, repository.loadActive().stations().size());
+        assertEquals(1, db.queryForObject("SELECT count(*) FROM gas_stations WHERE NOT active", Integer.class));
+        assertEquals(1.601, db.queryForObject(
+                "SELECT (prices->>'Gasoleo A')::float8 FROM gas_stations WHERE external_id = '1'", Double.class));
+        assertEquals(8, db.queryForObject("SELECT count(*) FROM gas_stations WHERE updated_at = ?",
+                Integer.class, java.sql.Timestamp.from(initial.modifiedAt())));
+        assertThrows(IllegalArgumentException.class, () -> repository.synchronize(updated, List.of(stations.get(0))));
+        assertEquals(updated.modifiedAt(), repository.loadActive().modifiedAt());
+
+        // A second instance can still be holding the previous version of the catalog.
+        var recovered = repository.synchronize(restored, stations);
+        assertEquals(ids, db.queryForList("SELECT id FROM gas_stations ORDER BY external_id", Long.class));
+        assertEquals(new HashSet<>(stations), new HashSet<>(repository.loadActive().stations()));
+
+        var broken = new ArrayList<>(stations);
+        for (int i = 11; i <= 510; i++) {
+            broken.add(station(i, "1,500"));
+        }
+        broken.add(GasStationService.parseStations("""
+                {"ListaEESSPrecio":[{"IDEESS":"511","Latitud":"100"}]}
+                """).get(0));
+        assertThrows(org.springframework.dao.DataIntegrityViolationException.class,
+                () -> repository.synchronize(recovered, broken));
+        assertEquals(10, db.queryForObject("SELECT count(*) FROM gas_stations", Integer.class));
+        assertEquals(recovered.modifiedAt(), repository.loadActive().modifiedAt());
+    }
+
+    private GasStation station(int id, String price) {
+        return GasStationService.parseStations("""
+                {"ListaEESSPrecio":[{"IDEESS":"%d","Rótulo":"Estación","Municipio":"León",
+                 "Latitud":"42,6","Longitud (WGS84)":"-5,57","Precio Gasoleo A":"%s"}]}
+                """.formatted(id, price)).get(0);
+    }
 
     @Test void inboxPagesPreserveGlobalUnreadCount() {
         var user = owner();
@@ -200,8 +263,8 @@ class PostgresIntegrationTest {
         assertFalse(user.getProfilePublic());
         var privacy = new UserPrivacyDTO();
         privacy.setProfilePublic(true);
-        var prefs = new UserPrivacyDTO.VehiclePrivacy(first.getId(), true, true, false, true);
-        privacy.setVehicles(java.util.List.of(prefs, new UserPrivacyDTO.VehiclePrivacy(other.getId(), true, true, true, true)));
+        var prefs = new UserPrivacyDTO.VehiclePrivacy(first.getId(), true, true, false, true, false);
+        privacy.setVehicles(java.util.List.of(prefs, new UserPrivacyDTO.VehiclePrivacy(other.getId(), true, true, true, true, false)));
         assertThrows(ResponseStatusException.class, () -> bean(UserService.class).updatePrivacy(user.getEmail(), privacy));
         assertFalse(Boolean.TRUE.equals(bean(VehicleRepository.class).findById(first.getId()).orElseThrow().getIsPublic()));
         assertFalse(bean(UserRepository.class).findByEmail(user.getEmail()).getProfilePublic());
@@ -301,12 +364,93 @@ class PostgresIntegrationTest {
         assertEquals(0, new BigDecimal("1585").compareTo(history.summary().get("netOwnershipCost")));
     }
 
+    @Test void stationsArePrivateSearchableSnapshotsAndOnlyTheBrandCanBeShared() {
+        var migration = new ResourceDatabasePopulator(
+                new ClassPathResource("db/migrations/2026-12-30-fueling-stations.sql"));
+        migration.execute(bean(DataSource.class));
+        migration.execute(bean(DataSource.class));
+        tx.executeWithoutResult(status -> {
+            status.setRollbackOnly(); // Keep these station fixtures separate from the national import test.
+            var db = bean(JdbcTemplate.class);
+            var stationId = db.queryForObject("""
+                    INSERT INTO gas_stations (external_id, name, address, postal_code, locality, municipality,
+                        municipality_id, province, province_id, region_id, latitude, longitude, schedule, margin, sale_type, prices)
+                    VALUES ('fixture', 'REPSOL', 'Calle Río, 7', '29001', '', 'Málaga', '1', 'Málaga', '29',
+                        '01', 36.72, -4.42, '', '', 'P', '{}') RETURNING id
+                    """, Long.class);
+            var stations = bean(FuelStationService.class);
+            var result = stations.search(new FuelStationService.Search("malaga rio repsol", null, null));
+            assertEquals(stationId, result.get(0).station().id());
+            assertEquals(stationId, stations.search(new FuelStationService.Search(null, 36.721, -4.42))
+                    .get(0).station().id());
+            assertTrue(stations.search(new FuelStationService.Search(null, 0.0, 0.0)).isEmpty());
+            assertThrows(ResponseStatusException.class, () -> stations.search(
+                    new FuelStationService.Search(null, 95.0, 0.0)));
+            var user = owner();
+            var other = owner();
+            var car = vehicle(user);
+            var service = bean(FuelingService.class);
+            var dto = fuelingInput(car);
+            dto.setStation(new FuelingDTO.StationInput(stationId, "Inventada", "Shell"));
+            var saved = service.createFueling(dto, user.getEmail());
+            assertEquals("REPSOL", saved.getStation().name());
+            assertEquals("Repsol", saved.getStation().brand());
+            assertEquals("Málaga", saved.getStation().municipality());
+            var history = bean(HistoryService.class).fuelings(car.getId(), user.getEmail(), 1, 10);
+            assertEquals(saved.getStation(), history.content().get(0).fueling().getStation());
+            assertEquals(List.of(saved.getStation()), stations.options(user.getEmail(), false).recent());
+            assertTrue(stations.options(other.getEmail(), false).recent().isEmpty());
+            assertTrue(stations.options(user.getEmail(), true).recent().isEmpty());
+
+            var privacy = new UserPrivacyDTO();
+            privacy.setVehicles(List.of(new UserPrivacyDTO.VehiclePrivacy(car.getId(), true, true, false, false, null)));
+            bean(UserService.class).updatePrivacy(user.getEmail(), privacy);
+            var vehicles = bean(VehicleService.class);
+            var json = tools.jackson.databind.json.JsonMapper.builder().build();
+            assertFalse(json.valueToTree(vehicles.getVehicleFuelings(car.getId(), null).get(0)).has("stationBrand"));
+            privacy.setVehicles(List.of(new UserPrivacyDTO.VehiclePrivacy(car.getId(), true, true, false, false, true)));
+            bean(UserService.class).updatePrivacy(user.getEmail(), privacy);
+            var view = json.valueToTree(vehicles.getVehicleFuelings(car.getId(), null).get(0));
+            assertEquals("Repsol", view.path("stationBrand").asString());
+            assertFalse(view.has("station"));
+            assertFalse(view.toString().contains("Río"));
+            assertFalse(view.toString().contains("Málaga"));
+
+            db.update("UPDATE gas_stations SET active=false, name='SHELL' WHERE id=?", stationId);
+            assertTrue(stations.options(user.getEmail(), false).recent().isEmpty());
+            assertEquals(saved.getStation(), service.updateFueling(saved.getId(), dto, user.getEmail()).getStation());
+            assertEquals(saved.getStation(), service.updateFueling(saved.getId(), fuelingInput(car), user.getEmail()).getStation());
+            dto.setStation(new FuelingDTO.StationInput(null, "Mi estación privada", "BP"));
+            assertNull(service.updateFueling(saved.getId(), dto, user.getEmail()).getStation().id());
+            assertEquals("BP", vehicles.getVehicleFuelings(car.getId(), null).get(0).getStationBrand());
+            assertEquals("Mi estación privada", stations.options(user.getEmail(), false).recent().get(0).name());
+            dto.setStation(null);
+            assertNull(service.updateFueling(saved.getId(), dto, user.getEmail()).getStation());
+            assertTrue(stations.options(user.getEmail(), false).recent().isEmpty());
+            assertNull(vehicles.getVehicleFuelings(car.getId(), null).get(0).getStationBrand());
+            dto.setStation(new FuelingDTO.StationInput(stationId, null, null));
+            assertThrows(ResponseStatusException.class, () -> service.createFueling(dto, user.getEmail()));
+        });
+    }
+
+    private FuelingDTO fuelingInput(Vehicle vehicle) {
+        var dto = new FuelingDTO();
+        dto.setVehicleId(vehicle.getId());
+        dto.setDate(LocalDate.of(2026, 1, 1));
+        dto.setRefueling(RefuelingType.initial);
+        dto.setFuelType(FuelType.diesel);
+        dto.setDistance(BigDecimal.ZERO);
+        dto.setLiters(new BigDecimal("30"));
+        dto.setPriceTotal(new BigDecimal("45"));
+        dto.setDrivingType(DrivingType.normal);
+        dto.setTireType(TireType.summer);
+        return dto;
+    }
+
     @Test void confirmedFuelingCreateEditDeleteUpdatesTheVehicleOdometerSnapshot() {
         User user=owner();Vehicle vehicle=vehicle(user);var service=bean(FuelingService.class);
-        var dto=new FuelingDTO();dto.setVehicleId(vehicle.getId());dto.setDate(LocalDate.of(2026,1,1));
-        dto.setOdometer(2000);dto.setRefueling(RefuelingType.initial);dto.setFuelType(FuelType.diesel);
-        dto.setDistance(BigDecimal.ZERO);dto.setLiters(new BigDecimal("30"));dto.setPriceTotal(new BigDecimal("45"));
-        dto.setDrivingType(DrivingType.normal);dto.setTireType(TireType.summer);
+        var dto = fuelingInput(vehicle);
+        dto.setOdometer(2000);
         var entry=service.createFueling(dto,user.getEmail());
         assertEquals(2000,bean(VehicleService.class).getVehicleById(vehicle.getId(),user.getEmail()).getOdometer());
         dto.setOdometer(2500);service.updateFueling(entry.getId(),dto,user.getEmail());

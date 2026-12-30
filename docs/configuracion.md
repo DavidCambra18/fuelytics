@@ -39,6 +39,54 @@ docker compose -f database/docker-compose.yml exec -T postgres \
 
 La migración crea `browser_sessions` y sus índices si faltan. Las bases nuevas ya los incluyen. Si la base proviene de una versión más antigua, compara también las demás tablas con el esquema actual y aplica solo los cambios pendientes.
 
+### Catálogo de gasolineras
+
+Las bases nuevas incluyen `gas_stations`. En una instalación existente, aplica [la migración del catálogo](../backend/src/main/resources/db/migrations/2026-12-30-gas-stations.sql) una vez antes de actualizar la API. El script crea la tabla y los índices si faltan. En el entorno local de Compose, ejecuta desde la raíz del proyecto uno de estos comandos.
+
+```powershell
+Get-Content -Raw backend/src/main/resources/db/migrations/2026-12-30-gas-stations.sql |
+  docker compose -f database/docker-compose.yml exec -T postgres psql -X -v ON_ERROR_STOP=1 --single-transaction -U postgres -d fuelytics -f -
+```
+
+```bash
+docker compose -f database/docker-compose.yml exec -T postgres \
+  psql -X -v ON_ERROR_STOP=1 --single-transaction -U postgres -d fuelytics -f - \
+  < backend/src/main/resources/db/migrations/2026-12-30-gas-stations.sql
+```
+
+Al arrancar, la API carga las estaciones activas para que el mapa pueda mostrar los últimos datos guardados. Después descarga el catálogo del Ministerio y repite la consulta cada 30 minutos. La primera importación necesita acceso a la fuente. Puedes verificar el resultado con esta consulta.
+
+```sql
+SELECT count(*) AS total, count(*) FILTER (WHERE active) AS activas,
+       max(updated_at) AS ultimo_cambio
+FROM gas_stations;
+```
+
+Cada estación conserva un identificador interno y el `IDEESS` oficial en `external_id`. El campo `name` guarda el rótulo original y `prices` contiene los últimos precios publicados por producto. Las estaciones sin precio para el combustible elegido siguen en la tabla. El mapa filtra las que tienen precio y coordenadas.
+
+La sincronización escribe solo los cambios en una transacción. Si una estación desaparece, queda inactiva y recupera su identificador cuando vuelve. Si falla la descarga, se repite un identificador o falta más del 10 % de las estaciones activas, se conserva el catálogo anterior. La fecha de `ultimo_cambio` solo avanza cuando se modifica alguna fila.
+
+### Gasolineras en el historial de repostajes
+
+En una instalación existente, aplica primero la migración del catálogo y después [la migración de los repostajes](../backend/src/main/resources/db/migrations/2026-12-30-fueling-stations.sql). Ambas se pueden repetir. Las instalaciones nuevas ya incluyen estos cambios en `database/schema.sql`.
+
+```powershell
+Get-Content -Raw backend/src/main/resources/db/migrations/2026-12-30-fueling-stations.sql |
+  docker compose -f database/docker-compose.yml exec -T postgres psql -X -v ON_ERROR_STOP=1 --single-transaction -U postgres -d fuelytics -f -
+```
+
+```bash
+docker compose -f database/docker-compose.yml exec -T postgres \
+  psql -X -v ON_ERROR_STOP=1 --single-transaction -U postgres -d fuelytics -f - \
+  < backend/src/main/resources/db/migrations/2026-12-30-fueling-stations.sql
+```
+
+Los registros anteriores quedan sin estación. Al elegir una del catálogo, el backend guarda la referencia y una copia de su nombre, dirección, municipio y marca reconocida. Si la estación cambia de nombre o se desactiva, el historial conserva los datos originales. Los nombres introducidos a mano y los puntos de recarga solo se guardan en los registros del usuario.
+
+El selector muestra hasta cinco sitios recientes de la cuenta. «Cerca de mí» solicita permiso y utiliza la posición del dispositivo para buscar hasta veinte gasolineras en 25 km. El catálogo del Ministerio no proporciona un directorio de cargadores eléctricos.
+
+La marca empieza oculta. Para compartirla, activa la visibilidad del vehículo, sus repostajes y la marca en **Ajustes → Privacidad**. La API pública solo devuelve la marca de la lista admitida. No devuelve el identificador de estación, el rótulo, el nombre privado ni la ubicación.
+
 ## Sesiones
 
 Al abrir la aplicación, la interfaz consulta `GET /api/users/session`. El navegador envía una cookie HttpOnly y PostgreSQL conserva el hash del identificador de sesión. El servidor comprueba la identidad en cada solicitud autenticada.

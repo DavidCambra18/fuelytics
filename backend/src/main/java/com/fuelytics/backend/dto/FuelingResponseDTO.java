@@ -2,6 +2,7 @@ package com.fuelytics.backend.dto;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import com.fuelytics.backend.entity.FuelStation;
 import com.fuelytics.backend.entity.enums.DrivingType;
 import com.fuelytics.backend.entity.enums.FuelType;
 import com.fuelytics.backend.entity.enums.RefuelingType;
@@ -31,6 +32,10 @@ public class FuelingResponseDTO {
 
     private Integer drivingMinutes;
     private String notes;
+    private FuelStation station;
+
+    public FuelStation getStation() { return station; }
+    public void setStation(FuelStation station) { this.station = station; }
 
     public Integer getId() {
         return id;

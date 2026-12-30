@@ -11,7 +11,8 @@ public class UserPrivacyDTO {
     private java.util.List<@NotNull VehiclePrivacy> vehicles;
 
     public record VehiclePrivacy(@NotNull Integer id, @NotNull Boolean isPublic,
-            @NotNull Boolean showFuelData, @NotNull Boolean showExpenses, @NotNull Boolean showStatistics) {}
+            @NotNull Boolean showFuelData, @NotNull Boolean showExpenses, @NotNull Boolean showStatistics,
+            Boolean showStationBrand) {}
 
     public java.util.List<VehiclePrivacy> getVehicles() { return vehicles; }
     public void setVehicles(java.util.List<VehiclePrivacy> vehicles) { this.vehicles = vehicles; }

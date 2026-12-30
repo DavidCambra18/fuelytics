@@ -117,6 +117,7 @@ public class VehicleService {
         dto.setFuelEntriesCount(v.getFuelEntriesCount());
         dto.setIsPublic(v.getIsPublic());
         dto.setShowFuelData(v.getShowFuelData());
+        dto.setShowStationBrand(v.getShowStationBrand());
         dto.setShowExpenses(v.getShowExpenses());
         dto.setShowStatistics(v.getShowStatistics());
 
@@ -253,6 +254,12 @@ public class VehicleService {
             }
         }
 
+        if (!Boolean.TRUE.equals(vehicle.getIsPublic()) || !Boolean.TRUE.equals(vehicle.getShowFuelData())) {
+            vehicle.setShowStationBrand(false);
+        } else if (dto.getShowStationBrand() != null) {
+            vehicle.setShowStationBrand(dto.getShowStationBrand());
+        }
+
         Vehicle savedVehicle = vehicleRepository.save(vehicle);
 
         return mapToDTO(savedVehicle);
@@ -296,6 +303,10 @@ public class VehicleService {
             dto.setDistance(fuel.getDistance());
             dto.setBoardConsumption(fuel.getBoardConsumption());
             dto.setFuelType(fuel.getFuelType());
+            if (Boolean.TRUE.equals(vehicle.getIsPublic()) && Boolean.TRUE.equals(vehicle.getShowFuelData())
+                    && Boolean.TRUE.equals(vehicle.getShowStationBrand()) && fuel.getStation() != null) {
+                dto.setStationBrand(fuel.getStation().brand());
+            }
             return dto;
         }).toList();
     }

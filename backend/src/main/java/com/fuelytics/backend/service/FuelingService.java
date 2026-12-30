@@ -28,19 +28,22 @@ public class FuelingService {
     private final UserRepository userRepository;
     private final BadgeService badgeService;
     private final ConsumptionCalculator consumptionCalculator;
+    private final FuelStationService stationService;
 
     public FuelingService(
             FuelingRepository fuelingRepository,
             VehicleRepository vehicleRepository,
             UserRepository userRepository,
             BadgeService badgeService,
-            ConsumptionCalculator consumptionCalculator) {
+            ConsumptionCalculator consumptionCalculator,
+            FuelStationService stationService) {
 
         this.fuelingRepository = fuelingRepository;
         this.vehicleRepository = vehicleRepository;
         this.userRepository = userRepository;
         this.badgeService = badgeService;
         this.consumptionCalculator = consumptionCalculator;
+        this.stationService = stationService;
     }
 
     @Transactional
@@ -62,6 +65,7 @@ public class FuelingService {
         validateFuelCompatibility(vehicle.getVehicleEnergyType(), dto.getFuelType());
 
         FuelEntry fuelEntry = new FuelEntry();
+        stationService.apply(fuelEntry, dto);
 
         fuelEntry.setVehicle(vehicle);
         fuelEntry.setDate(dto.getDate());
@@ -112,6 +116,7 @@ public class FuelingService {
         }
 
         validateFuelCompatibility(fuelEntry.getVehicle().getVehicleEnergyType(), dto.getFuelType());
+        stationService.apply(fuelEntry, dto);
 
         fuelEntry.setDate(dto.getDate());
         fuelEntry.setOdometer(dto.getOdometer());
@@ -277,6 +282,7 @@ public class FuelingService {
         dto.setAverageSpeed(fuelEntry.getAverageSpeed());
         dto.setDrivingMinutes(fuelEntry.getDrivingMinutes());
         dto.setNotes(fuelEntry.getNotes());
+        dto.setStation(fuelEntry.getStation());
 
         return dto;
     }
