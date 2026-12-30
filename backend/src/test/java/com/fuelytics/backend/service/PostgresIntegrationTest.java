@@ -178,12 +178,26 @@ class PostgresIntegrationTest {
         assertEquals(20, service.getInbox(user.getEmail(), 1).unreadCount());
     }
 
+    @Test void badgeNoticeIsUniqueWhileInInbox() {
+        User user = owner();
+        var service = bean(UserNotificationService.class);
+        var event = new InAppNotification(user.getId(), InAppNotification.Type.BADGE_EARNED, 1, "En marcha");
+        service.record(event);
+        service.record(event);
+        assertEquals(1, service.getInbox(user.getEmail()).unreadCount());
+        bean(JdbcTemplate.class).update("UPDATE notifications SET created_at = now() - interval '181 days' WHERE user_id = ?", user.getId());
+        service.deleteExpired();
+        assertTrue(service.getInbox(user.getEmail()).items().isEmpty());
+        service.record(event);
+        assertEquals(1, service.getInbox(user.getEmail()).unreadCount());
+    }
+
     @Test void notificationReadsArePrivateAndRetentionDependsOnReadState() {
         User recipient = owner();
         User other = owner();
         var service = bean(UserNotificationService.class);
         var repository = bean(UserNotificationRepository.class);
-        var event = new InAppNotification(recipient.getId(), InAppNotification.Type.BADGE_EARNED, 1, "Logro");
+        var event = new InAppNotification(recipient.getId(), InAppNotification.Type.FRIEND_ACCEPTED, 1, "Amigo");
         Instant now = Instant.now();
         var oldRead = repository.save(new UserNotification(event, now.minus(100, ChronoUnit.DAYS)));
         var oldUnread = repository.save(new UserNotification(event, now.minus(100, ChronoUnit.DAYS)));

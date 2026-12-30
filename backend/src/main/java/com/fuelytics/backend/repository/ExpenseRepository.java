@@ -12,10 +12,14 @@ public interface ExpenseRepository extends JpaRepository<Expense, Integer> {
 
     interface BadgeCounts {
         long getTotal();
+        long getCategories();
+        long getPlanned();
         long getMaintenance();
     }
 
-    @Query("SELECT count(e) AS total, coalesce(sum(case when e.type in :types then 1 else 0 end), 0) AS maintenance " +
+    @Query("SELECT count(e) AS total, count(distinct e.type) AS categories, " +
+           "count(case when e.nextMaintenanceKm > 0 or e.nextMaintenanceDate is not null then 1 end) AS planned, " +
+           "coalesce(sum(case when e.type in :types then 1 else 0 end), 0) AS maintenance " +
            "FROM Expense e WHERE e.vehicle.id = :id")
     BadgeCounts badgeCounts(@Param("id") Integer id,
             @Param("types") java.util.Set<com.fuelytics.backend.entity.enums.ExpenseType> types);

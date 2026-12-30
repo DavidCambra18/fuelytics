@@ -1,6 +1,10 @@
 package com.fuelytics.backend.service;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
@@ -35,7 +39,17 @@ public class UserNotificationService {
     }
 
     @EventListener
+    @Transactional
     public void record(InAppNotification event) {
+        if (event.type() == Type.BADGE_EARNED) {
+            int inserted = notifications.recordBadgeOnce(event.userId(), event.referenceId(), event.label(), Instant.now());
+            if (inserted == 1 && RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes request
+                    && request.getResponse() != null) {
+                request.getResponse().addHeader("X-Fuelytics-Badge",
+                        URLEncoder.encode(event.label(), StandardCharsets.UTF_8));
+            }
+            return;
+        }
         notifications.save(new UserNotification(event, Instant.now()));
     }
 

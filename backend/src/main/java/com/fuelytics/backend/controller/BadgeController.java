@@ -1,6 +1,7 @@
 package com.fuelytics.backend.controller;
 
 import java.util.List;
+import org.springframework.web.bind.annotation.PostMapping;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -28,6 +29,17 @@ public class BadgeController {
         List<UserBadgeResponseDTO> badges = badgeService.getUserBadges(email);
         return ResponseEntity.ok(badges);
     }
+
+    @PostMapping("/progress")
+    public List<BadgeService.Progress> syncProgress(Authentication authentication) {
+        return badgeService.syncProgress(authentication.getName());
+    }
+
+    @GetMapping("/progress")
+    public List<BadgeService.Progress> progress(Authentication authentication) {
+        return badgeService.progress(authentication.getName());
+    }
+
     @GetMapping("/public/{username}")
     public ResponseEntity<List<UserBadgeResponseDTO>> getPublicUserBadges(@PathVariable String username) {
         List<UserBadgeResponseDTO> badges = badgeService.getUserBadgesByUsername(username);

@@ -88,7 +88,7 @@ public class SecurityConfig {
         appConfig.setAllowedHeaders(List.of("Content-Type", "Authorization", "X-Fuelytics", "X-Fuelytics-User",
                 "X-Fuelytics-Remember"));
 
-        appConfig.setExposedHeaders(List.of("Content-Disposition"));
+        appConfig.setExposedHeaders(List.of("Content-Disposition", "X-Fuelytics-Badge"));
         appConfig.setAllowCredentials(true);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

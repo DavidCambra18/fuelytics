@@ -14,6 +14,14 @@ public interface UserNotificationRepository extends JpaRepository<UserNotificati
     org.springframework.data.domain.Slice<UserNotification> findByUserIdOrderByCreatedAtDescIdDesc(
             Integer userId, org.springframework.data.domain.Pageable pageable);
 
+    @Modifying
+    @Query(value = """
+            INSERT INTO notifications (user_id, type, reference_id, label, created_at)
+            VALUES (?1, 'BADGE_EARNED', ?2, ?3, ?4)
+            ON CONFLICT DO NOTHING
+            """, nativeQuery = true)
+    int recordBadgeOnce(Integer userId, Integer badgeId, String label, Instant createdAt);
+
     long countByUserIdAndReadAtIsNull(Integer userId);
 
     List<UserNotification> findByUserIdAndType(Integer userId, Type type);

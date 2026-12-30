@@ -4,25 +4,8 @@ import { apiFetch } from "../services/api";
 import { optionalResource } from "../utils/optionalResource";
 import { Surface } from "../components/ui/surface";
 import { Button } from "../components/ui/button";
-import { ArrowLeft, AlertCircle, User, Info, Settings, Car, Calendar, Award, Fuel, Receipt, Leaf, Wrench } from "lucide-react";
-
-const BADGE_ICONS = {
-  fuel: Fuel,
-  receipt: Receipt,
-  leaf: Leaf,
-  wrench: Wrench,
-  default: Award,
-};
-
-function formatDateEs(dateString) {
-  if (!dateString) return "";
-  const date = new Date(dateString);
-  return new Intl.DateTimeFormat("es-ES", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  }).format(date);
-}
+import { ArrowLeft, AlertCircle, User, Info, Settings, Car, Calendar, Award } from "lucide-react";
+import BadgesModule from "../components/BadgesModule";
 
 export default function MyProfile() {
   const [profile, setProfile] = useState(null);
@@ -41,7 +24,7 @@ export default function MyProfile() {
         const [profileRes, vehiclesRes, badgesRes] = await Promise.all([
           apiFetch("/api/users/profile", { signal: controller.signal }),
           optionalResource(apiFetch("/api/vehicles", { signal: controller.signal }), { signal: controller.signal, fallback: [], message: "No se pudieron cargar tus vehículos. Vuelve a intentarlo más tarde." }),
-          optionalResource(apiFetch("/api/badges", { signal: controller.signal }), { signal: controller.signal, fallback: [], message: "No se pudieron cargar tus insignias. Vuelve a intentarlo más tarde." })
+          optionalResource(apiFetch("/api/badges/progress", { method: "POST", signal: controller.signal }), { signal: controller.signal, fallback: [], message: "No se pudieron cargar tus insignias. Vuelve a intentarlo más tarde." })
         ]);
 
         if (!profileRes.ok) {
@@ -216,38 +199,13 @@ export default function MyProfile() {
                   <div className="mb-6 flex items-center justify-between">
                     <div>
                       <h2 className="fl-section-title">Logros e insignias</h2>
-                      <p className="mt-1 text-sm text-muted-foreground">Tu historial de hitos y buenas prácticas.</p>
+                      <p className="mt-1 text-sm text-muted-foreground">Consulta tus insignias y descubre cómo conseguir las que te faltan.</p>
                     </div>
                     <Award className="h-6 w-6 text-amber-300" />
                   </div>
 
-                  {sectionErrors.badges ? <p role="alert" className="fl-feedback-error">{sectionErrors.badges}</p> : profile.badges && profile.badges.length > 0 ? (
-                    <div className="fl-profile-badges">
-                      {profile.badges.map((badge, index) => {
-                        const IconComponent = BADGE_ICONS[badge.iconName] || BADGE_ICONS.default;
-
-                        return (
-                          <div key={index} className="fl-profile-badge">
-                            <div className="fl-profile-badge-icon">
-                              <IconComponent className="h-6 w-6" />
-                            </div>
-                            <h3 className="text-sm font-semibold text-foreground">{badge.name}</h3>
-                            <p className="text-xs text-muted-foreground mt-1.5 leading-relaxed flex-grow">{badge.description}</p>
-                            <div className="fl-profile-badge-date">
-                              <Calendar className="h-3 w-3" />
-                              <span>Obtenido: {formatDateEs(badge.earnedDate)}</span>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-white/10 bg-white/[0.01] p-8 text-center">
-                      <Award className="mb-3 h-8 w-8 text-muted-foreground opacity-50" />
-                      <p className="text-sm text-muted-foreground">
-                        Aún no has desbloqueado ninguna insignia. ¡Sigue registrando datos para conseguir la primera!
-                      </p>
-                    </div>
+                  {sectionErrors.badges ? <p role="alert" className="fl-feedback-error">{sectionErrors.badges}</p> : (
+                    <BadgesModule badges={profile.badges} />
                   )}
                 </Surface>
 

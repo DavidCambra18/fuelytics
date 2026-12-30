@@ -12,6 +12,22 @@ import com.fuelytics.backend.entity.FuelEntry;
 @Repository
 public interface FuelingRepository extends JpaRepository<FuelEntry, Integer> {
 
+    interface BadgeStats {
+        long getStations();
+        long getMonths();
+        long getDetailed();
+        long getRoutes();
+    }
+
+    @Query("""
+            SELECT count(distinct f.station.id) AS stations,
+                   count(distinct (year(f.date) * 100 + month(f.date))) AS months,
+                   count(case when f.boardConsumption > 0 then 1 end) AS detailed,
+                   count(case when f.city = true and f.highway = true and f.road = true then 1 end) AS routes
+            FROM FuelEntry f WHERE f.vehicle.id = :id
+            """)
+    BadgeStats badgeStats(@Param("id") Integer id);
+
         boolean existsByVehicleId(Integer vehicleId);
     
         @Query("SELECT COALESCE(SUM(f.priceTotal), 0) FROM FuelEntry f WHERE f.vehicle.id = :vehicleId")

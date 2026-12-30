@@ -38,6 +38,7 @@ export default function NotificationBell({ mobile, expanded }) {
   const [actionError, setActionError] = useState(false);
   const [saving, setSaving] = useState(false);
   const [page, setPage] = useState(1);
+  const [unlocks, setUnlocks] = useState([]);
   const request = useRef(null);
   const { dialogRef, titleId, close } = useDialogAccessibility(open, () => { setOpen(false); setPage(1); });
   const unreadCount = inbox?.unreadCount ?? 0;
@@ -71,6 +72,21 @@ export default function NotificationBell({ mobile, expanded }) {
       document.removeEventListener("visibilitychange", refreshVisible);
     };
   }, [refresh]);
+
+  useEffect(() => {
+    function onBadges({ detail }) {
+      setUnlocks(previous => [...new Set([...previous, ...detail])]);
+      void refresh();
+    }
+    window.addEventListener("fuelytics:badges", onBadges);
+    return () => window.removeEventListener("fuelytics:badges", onBadges);
+  }, [refresh]);
+
+  useEffect(() => {
+    if (!unlocks.length) return;
+    const timeout = window.setTimeout(() => setUnlocks([]), 6000);
+    return () => window.clearTimeout(timeout);
+  }, [unlocks]);
 
   async function markRead(path, destination) {
     setSaving(true);
@@ -115,6 +131,24 @@ export default function NotificationBell({ mobile, expanded }) {
         </span>
         {mobile ? <span>Avisos</span> : expanded ? <span>Notificaciones</span> : null}
       </button>
+
+      <ViewportPortal>
+        <div role="status" aria-live="polite" aria-atomic="true"
+          className="pointer-events-none fixed inset-x-4 top-5 z-[80] sm:left-auto sm:right-6 sm:w-96">
+          {unlocks.length > 0 && (
+            <div className="pointer-events-auto flex items-start gap-3 rounded-2xl border border-amber-300/25 bg-popover p-4 text-foreground shadow-xl">
+              <Trophy aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-amber-300" />
+              <div className="grow">
+                <p className="text-sm font-semibold">{unlocks.length === 1 ? "¡Logro desbloqueado!" : "¡" + unlocks.length + " logros desbloqueados!"}</p>
+                <p className="mt-1 text-sm text-muted-foreground">{unlocks.join(" · ")}</p>
+              </div>
+              <button type="button" aria-label="Cerrar aviso de logros" className="-m-2 p-2" onClick={() => setUnlocks([])}>
+                <X aria-hidden="true" className="size-4" />
+              </button>
+            </div>
+          )}
+        </div>
+      </ViewportPortal>
 
       {open && (
         <ViewportPortal>

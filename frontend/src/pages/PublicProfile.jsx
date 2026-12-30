@@ -4,15 +4,8 @@ import { apiFetch } from "../services/api";
 import { optionalResource } from "../utils/optionalResource";
 import { Surface } from "../components/ui/surface";
 import { Button } from "../components/ui/button";
-import { ArrowLeft, AlertCircle, User, Car, Calendar, Medal, Award, Fuel, Receipt, Leaf, Wrench } from "lucide-react";
-
-const BADGE_ICONS = {
-  fuel: Fuel,
-  receipt: Receipt,
-  leaf: Leaf,
-  wrench: Wrench,
-  default: Award,
-};
+import { ArrowLeft, AlertCircle, User, Car, Calendar, Medal, Award } from "lucide-react";
+import { BADGE_ICONS } from "../utils/badgeIcons";
 
 function formatDateEs(dateString) {
   if (!dateString) return "";

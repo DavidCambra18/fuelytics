@@ -64,6 +64,14 @@ export async function apiFetch(path, options = {}) {
 			window.dispatchEvent(new Event("fuelytics:unauthorized"));
 		}
 
+		if (response.ok && requestRevision === revision) {
+			const badges = response.headers.get("X-Fuelytics-Badge");
+			if (badges) {
+				const labels = badges.split(",").map(value => new URLSearchParams("label=" + value.trim()).get("label"));
+				window.dispatchEvent(new CustomEvent("fuelytics:badges", { detail: labels }));
+			}
+		}
+
 		return response;
 	} catch (error) {
 		if (error.name === "TypeError" && error.message.includes("Failed to fetch")) {

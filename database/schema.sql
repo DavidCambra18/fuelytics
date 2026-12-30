@@ -129,6 +129,9 @@ CREATE TABLE notifications (
   read_at TIMESTAMPTZ
 );
 
+CREATE UNIQUE INDEX uq_badge_notice ON notifications (user_id, reference_id)
+  WHERE type = 'BADGE_EARNED';
+
 CREATE INDEX idx_notifications_user_recent ON notifications (user_id, created_at DESC, id DESC);
 CREATE INDEX idx_notifications_user_unread ON notifications (user_id) WHERE read_at IS NULL;
 CREATE INDEX idx_notifications_expiration ON notifications (created_at);
@@ -328,4 +331,12 @@ INSERT INTO badges (name, description, icon_name) VALUES
 ('Cliente Habitual', 'Has registrado tus primeros 10 repostajes.', 'fuel'),
 ('Gestor Eficiente', 'Has registrado 10 gastos en tu vehículo.', 'receipt'),
 ('Pie de Pluma', 'Has consolidado un consumo medio igual o inferior a 5.0 L/100km.', 'leaf'),
-('Mecánico de Confianza', 'Has registrado 5 mantenimientos o cambios de neumáticos.', 'wrench');
+('Mecánico de Confianza', 'Has registrado 5 mantenimientos o cambios de neumáticos.', 'wrench'),
+('En marcha', 'Has registrado tu primer repostaje o recarga.', 'flag'),
+('Explorador', 'Has registrado repostajes o recargas en 5 estaciones distintas con el mismo vehículo.', 'compass'),
+('Mes a mes', 'Has registrado repostajes o recargas en 6 meses distintos con el mismo vehículo.', 'calendar'),
+('Al detalle', 'Has anotado el consumo del ordenador de a bordo en 3 registros del mismo vehículo.', 'gauge'),
+('Todo terreno', 'Has marcado ciudad, carretera y autopista en un mismo registro.', 'route'),
+('Cuentas claras', 'Has registrado gastos de 4 categorías distintas para el mismo vehículo.', 'chart'),
+('Con previsión', 'Has indicado la fecha o el kilometraje del próximo mantenimiento al registrar un gasto.', 'bell'),
+('Diario de ruta', 'Has registrado un gasto y un repostaje o recarga para el mismo vehículo.', 'book');

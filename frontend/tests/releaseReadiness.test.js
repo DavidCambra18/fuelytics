@@ -86,6 +86,16 @@ test("la API usa cookies, exige la cabecera web y descarta respuestas antiguas",
     const rejected = apiFetch("/api/vehicles");
     finish(new Response(null, { status: 401 })); await rejected;
     assert.equal(unauthorized, 1);
+    const unlocks = [];
+    window.addEventListener("fuelytics:badges", event => unlocks.push(event.detail));
+    const headers = { "X-Fuelytics-Badge": "En+marcha, Con+previsi%C3%B3n" };
+    const old = apiFetch("/api/badges/progress", { method: "POST" });
+    bindSession(3);
+    finish(new Response(null, { headers })); await old;
+    assert.deepEqual(unlocks, []);
+    const current = apiFetch("/api/badges/progress", { method: "POST" });
+    finish(new Response(null, { headers })); await current;
+    assert.deepEqual(unlocks, [["En marcha", "Con previsión"]]);
     await assert.rejects(apiFetch("https://example.com/api/vehicles"));
   } finally {
     for (const [key, value] of Object.entries(previous)) { if (value === undefined) delete globalThis[key]; else globalThis[key] = value; }
