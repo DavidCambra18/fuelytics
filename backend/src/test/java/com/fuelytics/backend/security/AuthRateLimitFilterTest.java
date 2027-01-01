@@ -27,6 +27,17 @@ class AuthRateLimitFilterTest {
     }
 
     @Test
+    void limitsEmailAndUsernameChecksSeparatelyFromRegistrationAndLogin() throws Exception {
+        var filter = new AuthRateLimitFilter(1, 1, 60_000, Clock.systemUTC());
+        assertEquals(200, execute(filter, "/api/users/check-email").getStatus());
+        assertEquals(429, execute(filter, "/api/users/check-email").getStatus());
+        assertEquals(200, execute(filter, "GET", "/api/users/check-username").getStatus());
+        assertEquals(429, execute(filter, "GET", "/api/users/check-username").getStatus());
+        assertEquals(200, execute(filter, "/api/users/register").getStatus());
+        assertEquals(200, execute(filter, "/api/users/login").getStatus());
+    }
+
+    @Test
     void keepsLoginAndRegistrationLimitsIndependent() throws Exception {
         Clock clock = Clock.fixed(Instant.parse("2026-10-14T12:00:00Z"), ZoneOffset.UTC);
         AuthRateLimitFilter filter = new AuthRateLimitFilter(2, 1, 60_000, clock);

@@ -216,8 +216,7 @@ export default function Register() {
     const { label, requirements, ...inputProps } = FIELDS[field];
     const error = errors[field];
     const status = error ? "error" : availability[field]?.status || (values[field] && !validation[field] ? "success" : "idle");
-    const warning = field === "email" && emailAvailability.status === "unavailable"
-      ? "No se pudo comprobar el correo. Reintenta la comprobación para continuar." : availability[field]?.warning;
+    const warning = availability[field]?.warning;
     const feedback = error || warning || (field === "email" && status === "success" ? "Este correo está disponible." : "");
     return (
       <div key={field}>

@@ -120,6 +120,8 @@ Los mensajes de bienvenida y las solicitudes de amistad se envían mediante SMTP
 ## Privacidad
 
 - **Registro.** Las altas por correo y con Google requieren `termsAccepted: true` en el cuerpo JSON. La API lo valida al crear la cuenta. Las cuentas existentes pueden seguir iniciando sesión.
+- **Correo electrónico.** El formulario comprueba la disponibilidad con `POST /api/users/check-email`. La dirección se envía en el cuerpo JSON para evitar incluirla en la URL. La consulta pública devuelve `200` si está libre y `409` si ya está registrada. El registro devuelve `201` al crear la cuenta y rechaza duplicados con `409` aunque el correo estuviera disponible en la consulta previa.
+- **Límites de consulta.** Las comprobaciones de correo y de nombre de usuario tienen contadores por IP separados entre sí y del acceso y el registro. Usan `AUTH_LOGIN_MAX_ATTEMPTS` y `AUTH_RATE_LIMIT_WINDOW_MS` (por defecto, 10 consultas por minuto para cada operación).
 - **Visibilidad.** Las cuentas nuevas tienen perfil privado. Cada vehículo configura su visibilidad por separado. El perfil público muestra el alias y los datos básicos de los vehículos publicados.
 - **Analítica.** Vercel Web Analytics se activa si el usuario acepta en Inicio o en la política de cookies. La elección se guarda durante 180 días y se puede cambiar en cualquier momento. Solo se miden visitas a `/` y `/gas-stations`, sin parámetros ni fragmentos.
 - **Ubicación.** El mapa pide permiso al pulsar el control de ubicación. Al buscar gasolineras, la API recibe el centro del mapa, el radio y el combustible elegido.

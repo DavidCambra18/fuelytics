@@ -23,6 +23,23 @@ class BrowserSessionTest {
 
     @AfterEach void clear() { SecurityContextHolder.clearContext(); }
 
+    @Test void checksEmailInRequestBodyWithoutCachingTheResult() throws Exception {
+        var service = mock(UserService.class);
+        var mvc = MockMvcBuilders.standaloneSetup(new UserController(service, sessions)).build();
+        when(service.emailExists("owner@example.com")).thenReturn(false, true);
+        for (int status : new int[]{200, 409}) {
+            var response = mvc.perform(post("/api/users/check-email").contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"email\":\" owner@example.com \"}")).andReturn().getResponse();
+            assertEquals(status, response.getStatus());
+            assertEquals("no-store", response.getHeader("Cache-Control"));
+            assertEquals("", response.getContentAsString());
+        }
+        assertEquals(400, mvc.perform(post("/api/users/check-email").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"invalid\"}")).andReturn().getResponse().getStatus());
+        verify(service, times(2)).emailExists("owner@example.com");
+        verifyNoMoreInteractions(service);
+    }
+
     @Test void loginStoresOnlyHttpOnlyCredentialsAndCanBeRestoredAndClosed() throws Exception {
         var user = new User();
         user.setId(7);

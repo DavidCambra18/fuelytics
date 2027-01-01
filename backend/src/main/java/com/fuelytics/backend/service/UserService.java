@@ -45,33 +45,22 @@ public class UserService {
     }
 
     @Transactional
-    public Map<String, String> register(UserRegisterDTO dto) {
+    public void register(UserRegisterDTO dto) {
 
         String email = dto.getEmail().trim().toLowerCase(Locale.ROOT);
         String username = dto.getUsername().trim();
         ReservedUsernames.requireAllowed(username);
 
-        if (userRepository.existsByEmail(email)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "El correo electrónico ya está registrado");
-        }
-
         if (userRepository.existsByUsername(username)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "El nombre de usuario ya está en uso");
         }
 
-        User user = new User();
-        user.setUsername(username);
-        user.setEmail(email);
-        user.setPassword(passwordEncoder.encode(dto.getPassword()));
-        user.setFirstName(normalize(dto.getFirstName()));
-        user.setLastName(normalize(dto.getLastName()));
-        user.setProfilePublic(false);
-
-        userRepository.save(user);
-
-        events.publishEvent(MailNotification.welcome(user.getEmail(), user.getUsername()));
-
-        return Map.of("message", "Usuario registrado correctamente");
+        int created = userRepository.registerIfEmailAvailable(username, email, passwordEncoder.encode(dto.getPassword()),
+                normalize(dto.getFirstName()), normalize(dto.getLastName()));
+        if (created == 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "El correo electrónico ya está registrado");
+        }
+        events.publishEvent(MailNotification.welcome(email, username));
     }
 
     public UserProfileDTO getProfile(String email) {
@@ -199,7 +188,14 @@ public class UserService {
 
         User user = userRepository.findByEmail(dto.getEmail().trim().toLowerCase(Locale.ROOT));
 
-        if (user == null || user.getPassword() == null || !passwordEncoder.matches(dto.getPassword(), user.getPassword())) {
+        boolean valid = false;
+        if (user == null || user.getPassword() == null) {
+            // Spend the same BCrypt work for unknown addresses and Google-only accounts.
+            passwordEncoder.encode(dto.getPassword());
+        } else {
+            valid = passwordEncoder.matches(dto.getPassword(), user.getPassword());
+        }
+        if (!valid) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Correo o contraseña incorrectos");
         }
 
@@ -211,12 +207,13 @@ public class UserService {
                 "email", user.getEmail());
     }
 
+    public boolean emailExists(String email) {
+        return userRepository.existsByEmail(email.trim().toLowerCase(Locale.ROOT));
+    }
+
     public boolean usernameExists(String username) {
         ReservedUsernames.requireAllowed(username);
         return userRepository.existsByUsername(username.trim());
     }
 
-    public boolean emailExists(String email) {
-        return userRepository.existsByEmail(email.trim().toLowerCase(Locale.ROOT));
-    }
 }

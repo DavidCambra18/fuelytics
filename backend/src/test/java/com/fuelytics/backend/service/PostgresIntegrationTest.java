@@ -253,6 +253,26 @@ class PostgresIntegrationTest {
         assertTrue(service.getInbox(recipient.getEmail()).items().isEmpty());
     }
 
+    @Test void duplicateEmailKeepsOriginalCredentialsAndLeavesOtherUsernameFree() {
+        User original = owner();
+        assertEquals(Boolean.FALSE, original.getProfilePublic());
+        var dto = new UserRegisterDTO();
+        dto.setEmail(" " + original.getEmail().toUpperCase(Locale.ROOT) + " ");
+        dto.setUsername("other" + names.incrementAndGet());
+        dto.setPassword("DifferentPass2");
+        var service = bean(UserService.class);
+        assertTrue(service.emailExists(" " + original.getEmail().toUpperCase(Locale.ROOT) + " "));
+        var conflict = assertThrows(ResponseStatusException.class, () -> service.register(dto));
+        assertEquals(409, conflict.getStatusCode().value());
+        assertEquals("El correo electrónico ya está registrado", conflict.getReason());
+        var users = bean(UserRepository.class);
+        assertFalse(users.existsByUsername(dto.getUsername()));
+        var unchanged = users.findByEmail(original.getEmail());
+        assertEquals(original.getId(), unchanged.getId());
+        assertEquals(original.getPassword(), unchanged.getPassword());
+        assertEquals(original.getUsername(), unchanged.getUsername());
+    }
+
     private User owner() {
         var dto = new UserRegisterDTO(); String name = "review" + names.incrementAndGet();
         dto.setUsername(name); dto.setEmail(name + "@example.com"); dto.setPassword("ExamplePass1");

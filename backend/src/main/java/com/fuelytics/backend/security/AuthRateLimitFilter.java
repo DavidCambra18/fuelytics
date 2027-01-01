@@ -26,6 +26,8 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
 
     private static final String LOGIN_PATH = "/api/users/login";
     private static final String REGISTER_PATH = "/api/users/register";
+    private static final String USERNAME_PATH = "/api/users/check-username";
+    private static final String EMAIL_PATH = "/api/users/check-email";
     private static final String DELETE_ACCOUNT_PATH = "/api/users/account";
 
     private final Map<String, RequestWindow> windows = new ConcurrentHashMap<>();
@@ -55,6 +57,9 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
+        if ("GET".equalsIgnoreCase(request.getMethod()) && USERNAME_PATH.equals(request.getRequestURI())) {
+            return false;
+        }
         if (request.getRequestURI().startsWith("/api/auth/google/")
                 && ("POST".equalsIgnoreCase(request.getMethod()) || "DELETE".equalsIgnoreCase(request.getMethod()))) return false;
         if ("DELETE".equalsIgnoreCase(request.getMethod()) && DELETE_ACCOUNT_PATH.equals(request.getRequestURI())) {
@@ -62,7 +67,7 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
         }
         if (!"POST".equalsIgnoreCase(request.getMethod())) return true;
         String path = request.getRequestURI();
-        return !LOGIN_PATH.equals(path) && !REGISTER_PATH.equals(path);
+        return !LOGIN_PATH.equals(path) && !REGISTER_PATH.equals(path) && !EMAIL_PATH.equals(path);
     }
 
     @Override

@@ -44,7 +44,8 @@ public class SecurityConfig {
 
                     .requestMatchers("/api/users/session", "/api/users/register", "/api/users/login", "/api/users/public/**", "/api/health", "/api/ranking").permitAll()
 
-                    .requestMatchers("/api/users/check-username", "/api/users/check-email").permitAll()
+                    .requestMatchers(HttpMethod.GET, "/api/users/check-username").permitAll()
+                    .requestMatchers(HttpMethod.POST, "/api/users/check-email").permitAll()
 
                     .requestMatchers("/api/external/**").permitAll()
 

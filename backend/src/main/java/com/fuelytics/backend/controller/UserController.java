@@ -10,6 +10,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
 import com.fuelytics.backend.dto.UserPrivacyDTO;
 import com.fuelytics.backend.dto.UserLoginDTO;
@@ -46,7 +49,8 @@ public class UserController {
 
     @PostMapping("/register")
     public ResponseEntity<Map<String, String>> register(@Valid @RequestBody UserRegisterDTO dto) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(userService.register(dto));
+        userService.register(dto);
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("message", "Usuario registrado correctamente"));
     }
 
     @PostMapping("/login")
@@ -81,6 +85,18 @@ public class UserController {
         return userService.updatePrivacy(principal.getName(), dto);
     }
 
+    public record EmailCheck(@NotBlank @Email @Size(max = 254) String email) {
+        public EmailCheck {
+            if (email != null) email = email.trim();
+        }
+    }
+
+    @PostMapping("/check-email")
+    public ResponseEntity<Void> checkEmail(@Valid @RequestBody EmailCheck request) {
+        var status = userService.emailExists(request.email()) ? HttpStatus.CONFLICT : HttpStatus.OK;
+        return ResponseEntity.status(status).cacheControl(org.springframework.http.CacheControl.noStore()).build();
+    }
+
     @GetMapping("/check-username")
     public ResponseEntity<Void> checkUsername(@RequestParam String username) {
         if (userService.usernameExists(username)) {
@@ -89,11 +105,4 @@ public class UserController {
         return ResponseEntity.ok().build();
     }
 
-    @GetMapping("/check-email")
-    public ResponseEntity<Void> checkEmail(@RequestParam String email) {
-        if (userService.emailExists(email)) {
-            return ResponseEntity.status(HttpStatus.CONFLICT).build();
-        }
-        return ResponseEntity.ok().build();
-    }
 }
