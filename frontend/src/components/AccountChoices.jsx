@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { LEGAL_OWNER, LEGAL_PAGES } from "../config/legal";
+import { LEGAL_PAGES } from "../config/legal";
 
 function PolicyLink({ page, children }) {
   return <Link to={LEGAL_PAGES[page].path} target="_blank" rel="noopener noreferrer" className="fl-policy-link">
@@ -10,7 +10,7 @@ function PolicyLink({ page, children }) {
 export function PrivacyNotice() {
   return (
     <p className="text-sm leading-5 text-[var(--muted-foreground)]">
-      {LEGAL_OWNER} usa tus datos para comprobar la disponibilidad, gestionar tu cuenta y proteger el acceso.
+      Fuelytics usa tus datos para comprobar la disponibilidad, gestionar tu cuenta y proteger el acceso.
       Consulta cómo acceder, corregir o eliminar tus datos en la <PolicyLink page="privacy">política de privacidad</PolicyLink>.
     </p>
   );
